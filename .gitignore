@@ -1,0 +1,25 @@
+# Local runtime data & SQLite databases
+data/
+*.db
+*.db-shm
+*.db-wal
+*.db.bak.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Frontend build output
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# Local notes & env
+.env
+.env.local
+修改意见.md
+.DS_Store
+Thumbs.db
