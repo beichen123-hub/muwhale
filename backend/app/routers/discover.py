@@ -6,6 +6,8 @@ from app.services.media_service import (
     DOUBAN_HEADERS,
     enrich_with_tmdb,
     fetch_douban_list,
+    fetch_douban_recommend,
+    fetch_tmdb_by_year,
     fetch_tmdb_list,
     get_media_detail,
     search_media,
@@ -19,6 +21,7 @@ router = APIRouter(prefix="/api/discover", tags=["discover"])
 async def get_board_items(
     board: str = Query("tv_hot"),
     page: int = Query(1, ge=1),
+    year: Optional[int] = Query(None, ge=1900, le=2030),
     _user: str = Depends(require_auth),
 ):
     settings = get_settings()
@@ -30,7 +33,13 @@ async def get_board_items(
                     "need_tmdb_key": True,
                     "message": "请先在设置中填写 TMDB API Key 以浏览 TMDB 榜单",
                 }
-            items = await fetch_tmdb_list(settings.tmdb, board=board, page=page)
+            if year:
+                items = await fetch_tmdb_by_year(settings.tmdb, board=board, year=year, page=page)
+            else:
+                items = await fetch_tmdb_list(settings.tmdb, board=board, page=page)
+            return {"items": items, "need_tmdb_key": False}
+        if year or board == "movie_foreign":
+            items = await fetch_douban_recommend(board=board, year=year, page=page)
             return {"items": items, "need_tmdb_key": False}
         items = await fetch_douban_list(board=board, page=page)
         return {"items": items, "need_tmdb_key": False}

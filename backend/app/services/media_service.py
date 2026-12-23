@@ -32,6 +32,22 @@ DOUBAN_COLLECTIONS = {
     "variety": ("tv_variety_show", "tv", "variety"),
     "movie_showing": ("movie_showing", "movie", "movie"),
     "movie_hot": ("movie_hot_gaia", "movie", "movie"),
+    "movie_foreign": ("movie_hot_gaia", "movie", "movie"),
+}
+
+# Mapping for Douban Rexxar recommend endpoint (supports exact year tags 2000-2026)
+DOUBAN_RECOMMEND_MAP = {
+    "realtime_hot": ("tv", "", "tv"),
+    "tv_hot": ("tv", "", "tv"),
+    "tv_cn": ("tv", "国产剧", "tv"),
+    "tv_us": ("tv", "美剧", "tv"),
+    "tv_kr": ("tv", "韩剧", "tv"),
+    "tv_jp": ("tv", "日剧", "tv"),
+    "anime": ("tv", "动画", "anime"),
+    "variety": ("tv", "综艺", "variety"),
+    "movie_showing": ("movie", "", "movie"),
+    "movie_hot": ("movie", "", "movie"),
+    "movie_foreign": ("movie", "欧美", "movie"),
 }
 
 LEGACY_TAG_MAP = {
@@ -173,6 +189,169 @@ async def fetch_douban_list(board: str = "tv_hot", page: int = 1, limit: int = 2
             }
             for s in subjects
         ]
+
+
+async def fetch_douban_recommend(
+    board: str = "movie_foreign",
+    year: Optional[int] = None,
+    page: int = 1,
+    limit: int = 24,
+) -> List[Dict[str, Any]]:
+    kind, tag, default_cat = DOUBAN_RECOMMEND_MAP.get(board, ("movie", "", "movie"))
+    tags_parts = []
+    if year:
+        tags_parts.append(str(year))
+    if tag:
+        tags_parts.append(tag)
+    tags_str = ",".join(tags_parts)
+    sort_mode = "T" if year else "U"  # T=popularity/classic for a specific year, U=recent hot when browsing all
+    start = max(page - 1, 0) * limit
+
+    async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+        resp = await client.get(
+            f"https://m.douban.com/rexxar/api/v2/{kind}/recommend",
+            params={
+                "refresh": 0,
+                "start": start,
+                "count": limit,
+                "selected_categories": "{}",
+                "uncollect": "false",
+                "tags": tags_str,
+                "sort": sort_mode,
+            },
+            headers=DOUBAN_MOBILE_HEADERS,
+        )
+        resp.raise_for_status()
+        items = resp.json().get("items") or []
+
+    seen = set()
+    out: List[Dict[str, Any]] = []
+    for s in items:
+        sid = s.get("id")
+        if not sid:
+            continue
+        uid = f"douban_{sid}"
+        if uid in seen:
+            continue
+        seen.add(uid)
+        pic = (
+            (s.get("pic") or {}).get("large")
+            or (s.get("pic") or {}).get("normal")
+            or (s.get("cover") or {}).get("url")
+            or ""
+        )
+        rating_val = (s.get("rating") or {}).get("value")
+        item_year = str(s.get("year") or "")
+        if not item_year and s.get("card_subtitle"):
+            ym = re.search(r"(19|20)\d{2}", s["card_subtitle"])
+            if ym:
+                item_year = ym.group(0)
+        if not item_year and year:
+            item_year = str(year)
+        mtype = "movie" if s.get("type") == "movie" or kind == "movie" else "tv"
+        out.append(
+            {
+                "id": uid,
+                "douban_id": str(sid),
+                "tmdb_id": None,
+                "title": s.get("title", ""),
+                "original_title": "",
+                "rating": f"{float(rating_val):.1f}" if rating_val else "",
+                "year": item_year,
+                "poster": proxy_image_url(pic),
+                "media_type": mtype,
+                "category": "movie" if mtype == "movie" else default_cat,
+                "overview": s.get("card_subtitle") or "",
+                "episodes_info": s.get("episodes_info") or "",
+                "source": "douban",
+            }
+        )
+    return out
+
+
+async def fetch_tmdb_by_year(
+    tmdb: TmdbSettings,
+    board: str = "tmdb_tv_trending",
+    year: int = 2026,
+    page: int = 1,
+    limit: int = 24,
+) -> List[Dict[str, Any]]:
+    if not tmdb.api_key:
+        return []
+    base = (tmdb.api_base or "https://api.themoviedb.org/3").rstrip("/")
+    img_base = (tmdb.image_base or "https://image.tmdb.org/t/p/w500").rstrip("/")
+
+    is_movie = board.startswith("tmdb_movie") or board.startswith("movie_")
+    ep = "/discover/movie" if is_movie else "/discover/tv"
+    media_type = "movie" if is_movie else "tv"
+    category = "movie" if is_movie else "tv"
+
+    base_params: Dict[str, Any] = {
+        "api_key": tmdb.api_key,
+        "language": "zh-CN",
+        "sort_by": "popularity.desc",
+        "include_adult": "false",
+    }
+    if is_movie:
+        base_params["primary_release_year"] = year
+    else:
+        base_params["first_air_date_year"] = year
+
+    start_idx = max(page - 1, 0) * limit
+    end_idx = start_idx + limit
+    seen_ids = set()
+    unique_raw: List[Dict[str, Any]] = []
+    tp = 1
+    max_pages = max(((end_idx - 1) // 20) + 3, 4)
+
+    async with _tmdb_client(tmdb) as client:
+        while len(unique_raw) < end_idx and tp <= max_pages:
+            resp = await client.get(f"{base}{ep}", params={**base_params, "page": tp})
+            resp.raise_for_status()
+            payload = resp.json()
+            page_results = payload.get("results") or []
+            if not page_results:
+                break
+            for it in page_results:
+                tid = it.get("id")
+                if tid is None:
+                    continue
+                dedup_key = (media_type, tid)
+                if dedup_key in seen_ids:
+                    continue
+                seen_ids.add(dedup_key)
+                unique_raw.append(it)
+            total_pages = payload.get("total_pages") or tp
+            if tp >= total_pages:
+                break
+            tp += 1
+
+    items = unique_raw[start_idx:end_idx]
+    results = []
+    for it in items:
+        date_str = it.get("first_air_date") or it.get("release_date") or ""
+        item_year = date_str[:4] if len(date_str) >= 4 else str(year)
+        poster_path = it.get("poster_path") or ""
+        backdrop_path = it.get("backdrop_path") or ""
+        results.append(
+            {
+                "id": f"tmdb_{media_type}_{it.get('id')}",
+                "douban_id": "",
+                "tmdb_id": it.get("id"),
+                "title": it.get("name") or it.get("title") or "",
+                "original_title": it.get("original_name") or it.get("original_title") or "",
+                "rating": f"{it.get('vote_average', 0):.1f}" if it.get("vote_average") else "",
+                "year": item_year,
+                "poster": f"{img_base}{poster_path}" if poster_path else "",
+                "backdrop": f"https://image.tmdb.org/t/p/w1280{backdrop_path}" if backdrop_path else "",
+                "media_type": media_type,
+                "category": category,
+                "overview": it.get("overview") or "",
+                "episodes_info": "",
+                "source": "tmdb",
+            }
+        )
+    return results
 
 
 def _tmdb_client(tmdb: TmdbSettings) -> httpx.AsyncClient:

@@ -43,8 +43,11 @@ export const api = {
     request('/api/auth/change-password', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Discover
-  getBoard: (board, page = 1, options = {}) =>
-    request(`/api/discover/boards?board=${encodeURIComponent(board)}&page=${page}`, options),
+  getBoard: (board, page = 1, options = {}, year = null) => {
+    const p = new URLSearchParams({ board, page: String(page) })
+    if (year) p.set('year', String(year))
+    return request(`/api/discover/boards?${p.toString()}`, options)
+  },
   searchPosters: (q, options = {}) =>
     request(`/api/discover/search?q=${encodeURIComponent(q)}`, options),
   getMediaDetail: (item, options = {}) => {

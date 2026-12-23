@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Search, Flame, Loader2, RefreshCw, Download, BellPlus, Play, Star, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-vue-next'
+import { Search, Flame, Loader2, RefreshCw, Download, BellPlus, Play, Star, ChevronLeft, ChevronRight, ArrowUpDown, Calendar, ChevronDown } from 'lucide-vue-next'
 import { api } from '../api/client'
 import { isMediaSubscribed } from '../utils/subscriptionMatch'
 import MediaCard from '../components/MediaCard.vue'
@@ -21,9 +21,17 @@ const boards = [
   { id: 'variety', label: '综艺' },
   { id: 'movie_showing', label: '院线热映' },
   { id: 'movie_hot', label: '热门电影' },
+  { id: 'movie_foreign', label: '国外电影' },
   { id: 'tmdb_tv_trending', label: 'TMDB 热播' },
   { id: 'tmdb_tv_on_air', label: 'TMDB 连载' },
 ]
+
+const currentYear = Math.max(new Date().getFullYear(), 2026)
+const allYears = Array.from({ length: currentYear - 2000 + 1 }, (_, i) => currentYear - i)
+const selectedYear = ref(null) // null = 全部年份, or 2000..2026
+const showAllYears = ref(false)
+const quickYears = computed(() => allYears.slice(0, 10))
+const activeBoardLabel = computed(() => boards.find((b) => b.id === activeBoard.value)?.label || '榜单')
 
 const activeBoard = ref('realtime_hot')
 const searchQuery = ref('')
@@ -127,13 +135,14 @@ function nextHero() {
   heroIndex.value = (heroIndex.value + 1) % heroItems.value.length
 }
 
-async function loadBoard(boardId) {
+async function loadBoard(boardId, yearVal = selectedYear.value) {
   cancelInFlightRequests()
   const seq = ++requestSeq
   const controller = new AbortController()
   activeController = controller
 
   activeBoard.value = boardId
+  selectedYear.value = yearVal
   isSearching.value = false
   submittedQuery.value = ''
   searchError.value = ''
@@ -144,7 +153,7 @@ async function loadBoard(boardId) {
   loading.value = true
 
   try {
-    const res = await api.getBoard(boardId, 1, { signal: controller.signal })
+    const res = await api.getBoard(boardId, 1, { signal: controller.signal }, yearVal)
     if (seq !== requestSeq) return
     if (res.need_tmdb_key) {
       needTmdbKey.value = true
@@ -161,6 +170,11 @@ async function loadBoard(boardId) {
       if (activeController === controller) activeController = null
     }
   }
+}
+
+function selectYear(yr) {
+  if (yr === selectedYear.value && !isSearching.value) return
+  loadBoard(activeBoard.value, yr)
 }
 
 async function handleSearch() {
@@ -202,6 +216,7 @@ async function loadMore() {
   if (loading.value || loadingMore.value || isSearching.value) return
   const seq = requestSeq
   const targetBoard = activeBoard.value
+  const targetYear = selectedYear.value
   const targetPage = page.value + 1
 
   if (loadMoreController) loadMoreController.abort()
@@ -210,8 +225,15 @@ async function loadMore() {
   loadingMore.value = true
 
   try {
-    const res = await api.getBoard(targetBoard, targetPage, { signal: controller.signal })
-    if (seq !== requestSeq || isSearching.value || activeBoard.value !== targetBoard) return
+    const res = await api.getBoard(targetBoard, targetPage, { signal: controller.signal }, targetYear)
+    if (
+      seq !== requestSeq ||
+      isSearching.value ||
+      activeBoard.value !== targetBoard ||
+      selectedYear.value !== targetYear
+    ) {
+      return
+    }
     const nextItems = res.items || []
     if (nextItems.length > 0) {
       items.value = dedupeItems([...items.value, ...nextItems])
@@ -288,6 +310,76 @@ onUnmounted(() => {
           class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-white font-medium text-xs sm:text-sm transition shrink-0"
         >
           搜索
+        </button>
+      </div>
+    </div>
+
+    <!-- Year Filter Bar (2000 - 2026) -->
+    <div
+      v-if="!isSearching"
+      class="rounded-2xl bg-surface/55 border border-white/[0.06] px-3 py-2.5 space-y-2"
+    >
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 shrink-0 pr-1">
+          <Calendar class="w-3.5 h-3.5 text-cyan-400" />
+          年份
+        </span>
+        <button
+          type="button"
+          @click="selectYear(null)"
+          class="px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition shrink-0 border"
+          :class="
+            selectedYear === null
+              ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'
+              : 'bg-white/[0.04] text-slate-300 border-transparent hover:bg-white/10 hover:text-white'
+          "
+        >
+          全部
+        </button>
+        <button
+          v-for="yr in (showAllYears ? [] : quickYears)"
+          :key="yr"
+          type="button"
+          @click="selectYear(yr)"
+          class="px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition shrink-0 border"
+          :class="
+            selectedYear === yr
+              ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-transparent shadow-sm shadow-indigo-500/25'
+              : 'bg-white/[0.04] text-slate-300 border-transparent hover:bg-white/10 hover:text-white'
+          "
+        >
+          {{ yr }}
+        </button>
+        <span
+          v-if="!showAllYears && selectedYear !== null && !quickYears.includes(selectedYear)"
+          class="px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-sm shadow-indigo-500/25"
+        >
+          {{ selectedYear }}
+        </span>
+        <button
+          type="button"
+          @click="showAllYears = !showAllYears"
+          class="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] text-cyan-300 hover:text-cyan-200 bg-white/[0.04] hover:bg-white/10 border border-white/10 whitespace-nowrap shrink-0 transition"
+        >
+          <span>{{ showAllYears ? '收起年份' : `更多年份 (2000-${currentYear})` }}</span>
+          <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="{ 'rotate-180': showAllYears }" />
+        </button>
+      </div>
+
+      <div v-if="showAllYears" class="flex flex-wrap gap-1.5 pt-1 border-t border-white/[0.06]">
+        <button
+          v-for="yr in allYears"
+          :key="yr"
+          type="button"
+          @click="selectYear(yr)"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition border min-w-[52px]"
+          :class="
+            selectedYear === yr
+              ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-transparent shadow-sm shadow-indigo-500/25'
+              : 'bg-white/[0.04] text-slate-300 border-white/[0.05] hover:bg-white/10 hover:text-white'
+          "
+        >
+          {{ yr }}
         </button>
       </div>
     </div>
@@ -455,9 +547,24 @@ onUnmounted(() => {
     <!-- Poster Grid -->
     <div v-else-if="items.length > 0" class="space-y-3.5">
       <div class="flex items-center justify-between gap-3 flex-wrap">
-        <span class="text-xs text-slate-400">
-          共 <strong class="text-slate-200">{{ items.length }}</strong> 部资源
-        </span>
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span>
+            <template v-if="!isSearching">
+              <strong class="text-slate-200">{{ activeBoardLabel }}</strong>
+              <template v-if="selectedYear"> · <strong class="text-cyan-300">{{ selectedYear }} 年</strong></template>
+              ·
+            </template>
+            共 <strong class="text-slate-200">{{ items.length }}</strong> 部资源
+          </span>
+          <button
+            v-if="!isSearching && selectedYear !== null"
+            type="button"
+            @click="selectYear(null)"
+            class="px-2 py-0.5 rounded-full text-[10px] bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition"
+          >
+            清除年份
+          </button>
+        </div>
         <div
           class="inline-flex items-center gap-1 p-1 rounded-full bg-surface/80 border border-white/[0.08]"
           role="group"
