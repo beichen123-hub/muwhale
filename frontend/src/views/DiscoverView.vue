@@ -30,7 +30,6 @@ const currentYear = Math.max(new Date().getFullYear(), 2026)
 const allYears = Array.from({ length: currentYear - 2000 + 1 }, (_, i) => currentYear - i)
 const selectedYear = ref(null) // null = 全部年份, or 2000..2026
 const showAllYears = ref(false)
-const quickYears = computed(() => allYears.slice(0, 10))
 const activeBoardLabel = computed(() => boards.find((b) => b.id === activeBoard.value)?.label || '榜单')
 
 const activeBoard = ref('realtime_hot')
@@ -337,7 +336,7 @@ onUnmounted(() => {
           全部
         </button>
         <button
-          v-for="yr in (showAllYears ? [] : quickYears)"
+          v-for="yr in (showAllYears ? [] : allYears)"
           :key="yr"
           type="button"
           @click="selectYear(yr)"
@@ -350,18 +349,12 @@ onUnmounted(() => {
         >
           {{ yr }}
         </button>
-        <span
-          v-if="!showAllYears && selectedYear !== null && !quickYears.includes(selectedYear)"
-          class="px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-sm shadow-indigo-500/25"
-        >
-          {{ selectedYear }}
-        </span>
         <button
           type="button"
           @click="showAllYears = !showAllYears"
           class="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] text-cyan-300 hover:text-cyan-200 bg-white/[0.04] hover:bg-white/10 border border-white/10 whitespace-nowrap shrink-0 transition"
         >
-          <span>{{ showAllYears ? '收起年份' : `更多年份 (2000-${currentYear})` }}</span>
+          <span>{{ showAllYears ? '收起' : '展开全部' }}</span>
           <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="{ 'rotate-180': showAllYears }" />
         </button>
       </div>
