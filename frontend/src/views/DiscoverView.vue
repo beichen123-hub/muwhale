@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Search, Flame, Loader2, RefreshCw, Download, BellPlus, Play, Star, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { Search, Flame, Loader2, RefreshCw, Download, BellPlus, Play, Star, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-vue-next'
 import { api } from '../api/client'
 import { isMediaSubscribed } from '../utils/subscriptionMatch'
 import MediaCard from '../components/MediaCard.vue'
@@ -34,8 +34,35 @@ const loadingMore = ref(false)
 const searchError = ref('')
 const page = ref(1)
 const items = ref([])
+const sortBy = ref('default') // 'default' | 'year_desc' | 'year_asc'
 const needTmdbKey = ref(false)
 const heroIndex = ref(0)
+
+const sortOptions = [
+  { id: 'default', label: '默认' },
+  { id: 'year_desc', label: '年份最新' },
+  { id: 'year_asc', label: '年份最早' },
+]
+
+function parseYear(val) {
+  const m = String(val || '').match(/(?:19[5-9]\d|20[0-3]\d)/)
+  return m ? Number(m[0]) : null
+}
+
+const displayedItems = computed(() => {
+  if (sortBy.value === 'default') return items.value
+  const dir = sortBy.value === 'year_desc' ? -1 : 1
+  return items.value
+    .map((item, idx) => ({ item, idx, year: parseYear(item.year) }))
+    .sort((a, b) => {
+      if (a.year === null && b.year === null) return a.idx - b.idx
+      if (a.year === null) return 1
+      if (b.year === null) return -1
+      if (a.year !== b.year) return (a.year - b.year) * dir
+      return a.idx - b.idx
+    })
+    .map((x) => x.item)
+})
 
 let requestSeq = 0
 let activeController = null
@@ -426,10 +453,40 @@ onUnmounted(() => {
     </div>
 
     <!-- Poster Grid -->
-    <div v-else-if="items.length > 0">
+    <div v-else-if="items.length > 0" class="space-y-3.5">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <span class="text-xs text-slate-400">
+          共 <strong class="text-slate-200">{{ items.length }}</strong> 部资源
+        </span>
+        <div
+          class="inline-flex items-center gap-1 p-1 rounded-full bg-surface/80 border border-white/[0.08]"
+          role="group"
+          aria-label="资源排序"
+        >
+          <span class="pl-2 pr-1 text-[11px] text-slate-400 inline-flex items-center gap-1">
+            <ArrowUpDown class="w-3 h-3" />
+            <span class="hidden sm:inline">排序</span>
+          </span>
+          <button
+            v-for="opt in sortOptions"
+            :key="opt.id"
+            type="button"
+            @click="sortBy = opt.id"
+            class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-medium transition-all"
+            :class="
+              sortBy === opt.id
+                ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow shadow-indigo-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-white/5'
+            "
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
       <div class="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-4">
         <MediaCard
-          v-for="it in items"
+          v-for="it in displayedItems"
           :key="it.id"
           :item="it"
           :subscribed="isSubscribed(it)"

@@ -4,6 +4,12 @@ import httpx
 from app.models import PanSouSettings
 
 QUARK_SHARE_RE = re.compile(r"https?://pan\.quark\.cn/s/([a-zA-Z0-9]+)")
+YEAR_RE = re.compile(r"(?<!\d)(19[5-9]\d|20[0-3]\d)(?!\d)")
+
+
+def extract_year(text: str) -> str:
+    m = YEAR_RE.search(text or "")
+    return m.group(1) if m else ""
 
 
 def extract_quality_tags(text: str) -> List[str]:
@@ -116,6 +122,7 @@ async def search_quark_resources(
             "pwd_id": m.group(1),
             "password": (item.get("password") or "").strip(),
             "title": title,
+            "year": extract_year(title),
             "datetime": item.get("datetime") or "",
             "source": item.get("source") or item.get("channel") or "PanSou",
             "tags": extract_quality_tags(title),

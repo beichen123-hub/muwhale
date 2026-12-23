@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { X, Search, RefreshCw, Sparkles, FolderOpen, Download, ChevronDown, ChevronRight, FileVideo, Folder } from 'lucide-vue-next'
+import { X, Search, RefreshCw, Sparkles, FolderOpen, Download, ChevronDown, ChevronRight, FileVideo, Folder, ArrowUpDown } from 'lucide-vue-next'
 import { api } from '../api/client'
 import { useModalFocus } from '../composables/useModalFocus'
 
@@ -32,7 +32,42 @@ const lastAutoDirSignature = ref('')
 const autoSaving = ref(false)
 const savingUrl = ref('')
 const results = ref([])
+const sortBy = ref('default') // 'default' | 'year_desc' | 'year_asc'
 const expandedUrl = ref('')
+
+const sortOptions = [
+  { id: 'default', label: '智能排序' },
+  { id: 'year_desc', label: '年份最新' },
+  { id: 'year_asc', label: '年份最早' },
+]
+
+function extractSortYear(resItem) {
+  const fromYear = String(resItem?.year || '').match(/(?:19[5-9]\d|20[0-3]\d)/)
+  if (fromYear) return Number(fromYear[0])
+  const fromTitle = String(resItem?.title || '').match(/(?<!\d)(19[5-9]\d|20[0-3]\d)(?!\d)/)
+  if (fromTitle) return Number(fromTitle[1])
+  const fromDate = String(resItem?.datetime || '').slice(0, 10).match(/(?:19[5-9]\d|20[0-3]\d)/)
+  if (fromDate) return Number(fromDate[0])
+  return null
+}
+
+const sortedResults = computed(() => {
+  if (sortBy.value === 'default') return results.value
+  const dir = sortBy.value === 'year_desc' ? -1 : 1
+  return results.value
+    .map((item, idx) => ({ item, idx, year: extractSortYear(item) }))
+    .sort((a, b) => {
+      if (a.year === null && b.year === null) return a.idx - b.idx
+      if (a.year === null) return 1
+      if (b.year === null) return -1
+      if (a.year !== b.year) return (a.year - b.year) * dir
+      const da = String(a.item.datetime || '')
+      const db = String(b.item.datetime || '')
+      if (da !== db) return db.localeCompare(da)
+      return a.idx - b.idx
+    })
+    .map((x) => x.item)
+})
 const previewLoading = ref(false)
 const previewData = ref(null)
 const previewOwnerUrl = ref('')
@@ -465,11 +500,41 @@ function formatSize(bytes) {
           暂未搜索到夸克资源，可尝试缩短关键词或点击刷新按钮。
         </div>
 
-        <div
-          v-for="r in results"
-          :key="r.url"
-          class="rounded-xl bg-panel/70 border border-white/5 hover:border-white/15 transition overflow-hidden"
-        >
+        <template v-else>
+          <div class="flex items-center justify-between gap-2 flex-wrap pb-1">
+            <span class="text-xs text-slate-400">
+              共 <strong class="text-slate-200">{{ results.length }}</strong> 条夸克资源
+            </span>
+            <div
+              class="inline-flex items-center gap-1 p-0.5 rounded-full bg-canvas/80 border border-white/10"
+              role="group"
+              aria-label="夸克资源排序"
+            >
+              <span class="pl-2 pr-0.5 text-[11px] text-slate-400 inline-flex items-center gap-1">
+                <ArrowUpDown class="w-3 h-3" />
+              </span>
+              <button
+                v-for="opt in sortOptions"
+                :key="opt.id"
+                type="button"
+                @click="sortBy = opt.id"
+                class="px-2.5 py-1 rounded-full text-[11px] font-medium transition"
+                :class="
+                  sortBy === opt.id
+                    ? 'bg-cyan-500 text-slate-950 font-semibold'
+                    : 'text-slate-400 hover:text-white'
+                "
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-for="r in sortedResults"
+            :key="r.url"
+            class="rounded-xl bg-panel/70 border border-white/5 hover:border-white/15 transition overflow-hidden"
+          >
           <div class="p-3.5 flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -484,6 +549,12 @@ function formatSize(bytes) {
                 <span class="text-sm font-medium text-slate-100 break-all">{{ r.title }}</span>
               </div>
               <div class="mt-1.5 flex items-center gap-1.5 flex-wrap pl-5">
+                <span
+                  v-if="r.year"
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
+                >
+                  {{ r.year }}
+                </span>
                 <span
                   v-for="tag in r.tags"
                   :key="tag"
@@ -569,7 +640,8 @@ function formatSize(bytes) {
             </div>
             <div v-else class="text-xs text-slate-500 py-2">目录为空或无法读取。</div>
           </div>
-        </div>
+          </div>
+        </template>
       </div>
     </div>
   </div>
