@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
                 scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="云幕 CineFlow", version="2.1.0", lifespan=lifespan)
+app = FastAPI(title="云幕 CineFlow", version="2.1.1", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

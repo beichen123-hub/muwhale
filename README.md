@@ -10,6 +10,12 @@
 
 ---
 
+## v2.1.1 修复部分 4K 视频播放无声与飞牛 NAS 升级说明
+
+修复了夸克 `fmp4_av` 接口对部分 4K HEVC MP4 返回纯视频无声轨的问题：当同一画质同时包含 `normal_video_info.url`（完整音视频）与 `video_info.url`（可能为纯视频轨）时，优先选取通过域名安全校验的 `normal_video_info.url`。同时补充了飞牛 NAS（fnOS）免编译 Compose 部署、一键升级方法以及 `.strm` 外挂字幕插件避坑提示。
+
+详见 [v2.1.1 更新说明](docs/release-v2.1.1.md)。
+
 ## v2.1.0 MKV 播放兼容、高帧率识别与账号校验
 
 遇到 Yamby 等客户端误用杜比视界解码器时，可在「播放 → 302 播放策略」启用智能回落，单独为该客户端选择「MKV 杜比标记兼容」。默认关闭。命中 H.264 与杜比视界 Profile 8 标记冲突的文件会通过 NAS 中转，不重新编码。
@@ -141,6 +147,51 @@ docker compose up -d --build
 
 > 如需与 Emby 联动，请确保 `STRM_HOST_DIR` 对应的宿主机目录也挂载到了 Emby 容器（例如 Emby 挂载 `/media/CineFlow-STRM`），并在云幕 **「设置 → 2. STRM 自动生成与 Emby 刷新联动」** 中填写 Emby 容器内路径。  
 > 仓库已配置 GitHub Actions 自动构建 `amd64 / arm64` 镜像到 GHCR，也可将 `image:` 设为 `ghcr.io/beichen123-hub/cineflow:latest` 直接拉取运行。
+
+### 方式一（推荐）：飞牛 NAS（fnOS）免编译部署与升级
+
+无需克隆源码或在 NAS 上编译，直接在飞牛 **Docker → Compose → 新增项目** 粘贴下面配置即可：
+
+```yaml
+services:
+  cineflow:
+    image: ghcr.io/beichen123-hub/cineflow:latest
+    container_name: cineflow
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+      - "8099:8099"
+      - "8100:8100"
+    volumes:
+      - ./data:/app/data
+      - /vol1/1000/media/CineFlow-STRM:/app/strm  # 改成你的 STRM 宿主机真实目录，并同步挂给 Emby
+    environment:
+      - TZ=Asia/Shanghai
+      - DATA_DIR=/app/data
+      - Q302_BIND=0.0.0.0
+      - Q302_STRM_DIR=/app/strm
+      - STRM_HOST_DIR=/vol1/1000/media/CineFlow-STRM
+```
+
+> **飞牛影视授权提示**：如果要让飞牛影视读取生成的 `.strm`，请先在 **系统设置 → 应用 → 影视 → 可访问文件** 中将 `CineFlow-STRM` 单独添加为只读授权目录，再在飞牛影视里添加媒体库。
+
+**日常升级方法（保留 `./data` 与 `./strm`，不会丢数据，无需重扫 STRM）：**
+
+- **GHCR 镜像部署（推荐）**：
+  - 图形界面：打开飞牛 **Docker → Compose**，找到项目点击 **「更新 / 拉取最新镜像并重建容器」**；
+  - SSH 命令行（进入 `docker-compose.yml` 所在目录）：
+    ```bash
+    docker compose pull && docker compose up -d
+    ```
+    若固定了版本标签（如 `:2.1.0`），将标签改为新版本号（如 `:2.1.1`）后执行上述命令。
+- **源码 `build: .` 部署**：
+  ```bash
+  git pull
+  docker compose up -d --build
+  ```
+- 升级前建议先备份 `./data`；升级后在浏览器按 **`Ctrl+F5`** 强刷，播放器退出旧页面重新点开影片即可获取新直链。
+
+> **Emby 外挂字幕插件提示**：`.strm` 文件仅含播放地址文本，无法计算视频哈希。若剧集文件为短集号命名（如 `01.mp4.strm`），请**关闭 `MeiamSub.Thunder` 等插件的自动下载字幕**，否则插件会拿裸集号盲搜并批量下错无关字幕、拖慢扫库。
 
 ---
 

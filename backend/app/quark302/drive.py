@@ -119,8 +119,22 @@ class Link:
 def select_link(data, max_quality):
     choices = []
     for row in data.get("video_list") or []:
-        info = row.get("video_info") or {}
-        url = info.get("url")
+        # Quark sometimes puts a video-only Bento4 track in video_info.url
+        # while the muxed audio+video stream sits in normal_video_info.url.
+        vi = row.get("video_info") or {}
+        nvi = row.get("normal_video_info") or {}
+        url = None
+        info = vi
+        for candidate in (nvi, vi):
+            raw = candidate.get("url")
+            if not raw:
+                continue
+            try:
+                safe_cdn(raw)
+                url, info = raw, candidate
+                break
+            except (Problem, ValueError):
+                continue
         if not url:
             continue
         quality = str(row.get("resolution") or info.get("resolution") or "unknown").lower()
@@ -128,10 +142,6 @@ def select_link(data, max_quality):
             quality = "dolby_vision"
         rank = LEVELS.index(quality) if quality in LEVELS else -1
         if rank > LEVELS.index(max_quality) or (rank < 0 and max_quality != LEVELS[-1]):
-            continue
-        try:
-            safe_cdn(url)
-        except (Problem, ValueError):
             continue
         is_hls = "m3u8" in (url + str(info.get("format")) + str(row.get("format"))).lower()
         rate = str(info.get("bit_rate") or info.get("bitrate") or row.get("bitrate") or "")

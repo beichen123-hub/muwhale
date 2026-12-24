@@ -52,6 +52,21 @@ class PlaybackRules(unittest.IsolatedAsyncioTestCase):
         data = {"video_list": [row("4k", 900), row("super", 100), row("super", 200)]}
         self.assertTrue(select_link(data, "super").url.endswith("/200"))
 
+    def test_normal_video_info_preferred(self):
+        data = {"video_list": [{
+            "resolution": "4k",
+            "video_info": {"url": "https://video-play.drive.quark.cn/video-only", "format": "mp4"},
+            "normal_video_info": {"url": "https://video-play.drive.quark.cn/muxed-av", "format": "mp4"},
+        }]}
+        self.assertTrue(select_link(data, "dolby_vision").url.endswith("/muxed-av"))
+        # Unsafe normal_video_info falls back to safe video_info.
+        bad = {"video_list": [{
+            "resolution": "4k",
+            "video_info": {"url": "https://video-play.drive.quark.cn/safe-vi", "format": "mp4"},
+            "normal_video_info": {"url": "https://evil.example.com/bad", "format": "mp4"},
+        }]}
+        self.assertTrue(select_link(bad, "dolby_vision").url.endswith("/safe-vi"))
+
     async def test_web_rules(self):
         req = SimpleNamespace(headers={"X-Emby-Client": "Emby Web", "User-Agent": "Chrome/130 Safari/530"})
         self.assertEqual(client_name(req), "Chrome")
