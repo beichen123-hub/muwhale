@@ -1,13 +1,13 @@
 services:
-  cineflow:
+  muwhale:
     build: .
-    image: cineflow:latest
-    container_name: cineflow
+    image: muwhale:latest
+    container_name: muwhale
     restart: unless-stopped
     ports:
       - "8090:8090"
-      - "${CINEFLOW_EMBY_PORT:-8099}:8099"
-      - "${CINEFLOW_FNTV_PORT:-8100}:8100"
+      - "${MUWHALE_EMBY_PORT:-${CINEFLOW_EMBY_PORT:-8099}}:8099"
+      - "${MUWHALE_FNTV_PORT:-${CINEFLOW_FNTV_PORT:-8100}}:8100"
     volumes:
       - ./data:/app/data
       # STRM_HOST_DIR must also be mounted into the Emby container. Defaults to ./strm.

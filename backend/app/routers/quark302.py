@@ -481,4 +481,4 @@ async def playlist(fid: str, aid: str = ACCOUNT):
     lib = runtime.lib
     url = lib.config["base"] + lib.route(aid, fid, Path(name).suffix.lower())
     return Response(f"#EXTM3U\n#EXTINF:-1,{name}\n{url}\n", media_type="audio/x-mpegurl",
-                    headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="CineFlow.m3u"'})
+                    headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="MuWhale.m3u"'})

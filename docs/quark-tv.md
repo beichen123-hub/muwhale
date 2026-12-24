@@ -2,16 +2,16 @@
 
 > **日常使用建议**：夸克 TV 授权受官方设备数量限制且当前返回的是 `.m3u8` HLS 转码流。日常主力推荐直接使用 **「夸克 Cookie + 移动端参数」** 多账号模式（详见 [quark-mobile-capture.md](quark-mobile-capture.md)），无需部署本组件。
 
-原来的单容器 `docker compose up -d` 不受影响。TV 模式是可选的、单独运行的官方 OpenList 服务（独立 AGPL-3.0 项目），通过其 HTTP API 集成；云幕仍使用自己的 MIT 代码。组件没有发布主机端口，管理密码由本地生成并保存在 `.env.tv`（不要公开或加入 Git）。OpenList 上游源码：https://github.com/OpenListTeam/OpenList ；TV 使用限制：https://doc.oplist.org/guide/drivers/quark 。
+原来的单容器 `docker compose up -d` 不受影响。TV 模式是可选的、单独运行的官方 OpenList 服务（独立 AGPL-3.0 项目），通过其 HTTP API 集成；幕鲸仍使用自己的 MIT 代码。组件没有发布主机端口，管理密码由本地生成并保存在 `.env.tv`（不要公开或加入 Git）。OpenList 上游源码：https://github.com/OpenListTeam/OpenList ；TV 使用限制：https://doc.oplist.org/guide/drivers/quark 。
 
-普通 Linux 或 Windows Docker Compose 环境，项目目录执行 `python3 scripts/start_tv.py`（Windows 可用 `python scripts/start_tv.py`）。已有 `.env` 会保留；已有 `.env.tv` 不覆盖。若 NAS 图形化部署，可使用基础及 TV 两份 compose，自己在私有环境中设置随机 `CINEFLOW_TV_PASSWORD`，两个服务使用同一值。不要用公开的默认密码。不要对公网开放云幕管理页面或 OpenList 管理接口。
+普通 Linux 或 Windows Docker Compose 环境，项目目录执行 `python3 scripts/start_tv.py`（Windows 可用 `python scripts/start_tv.py`）。已有 `.env` 会保留；已有 `.env.tv` 不覆盖。若 NAS 图形化部署，可使用基础及 TV 两份 compose，自己在私有环境中设置随机 `CINEFLOW_TV_PASSWORD`，两个服务使用同一值。不要用公开的默认密码。不要对公网开放幕鲸管理页面或 OpenList 管理接口。
 
-1. 访问云幕管理页，选择播放设置，填写 Emby 上游、播放入口和 STRM 挂载目录，勾选启用内置播放与 TV 模式，保存。TV 播放不需要移动端 URL 或普通账户 Cookie。
+1. 访问幕鲸管理页，选择播放设置，填写 Emby 上游、播放入口和 STRM 挂载目录，勾选启用内置播放与 TV 模式，保存。TV 播放不需要移动端 URL 或普通账户 Cookie。
 2. 在「夸克 TV 扫码授权」生成二维码，使用自己的夸克 App 扫码、阅读并确认授权，再点击「已扫码」。二维码含短期授权信息，不要分享给其他人。
 3. 授权显示已就绪后填写具体子目录，点击同步 TV 目录。STRM 生成到现有输出目录的 `QuarkTV/` 子目录，和普通夸克索引隔离。
-4. 通过云幕播放代理登录 Emby，测试客户端播放及后台 302 记录。仅当上游返回受允许的 HTTPS Quark CDN 地址时才返回 302，否则明确拒绝，并不会转成 NAS 流量代理。
+4. 通过幕鲸播放代理登录 Emby，测试客户端播放及后台 302 记录。仅当上游返回受允许的 HTTPS Quark CDN 地址时才返回 302，否则明确拒绝，并不会转成 NAS 流量代理。
 
-注意：TV 模式仅支持只读同步与播放，不能替代原有网盘转存/追更的普通账号权限。不要在同一个 TV 存储重新绑定其他账号；换账号应使用新的独立部署、库和输出目录。上游授权接口并非云幕控制，可能有设备数限制或因平台变更失效。授权过期请通过界面确认/刷新；不保证永久无需重扫。正式发布前须用自有测试账号验证授权、续期、分段读取及客户端播放。
+注意：TV 模式仅支持只读同步与播放，不能替代原有网盘转存/追更的普通账号权限。不要在同一个 TV 存储重新绑定其他账号；换账号应使用新的独立部署、库和输出目录。上游授权接口并非幕鲸控制，可能有设备数限制或因平台变更失效。授权过期请通过界面确认/刷新；不保证永久无需重扫。正式发布前须用自有测试账号验证授权、续期、分段读取及客户端播放。
 
 本地验证（2026-12-24）：扫码授权后，在未配置普通 Cookie 和移动端 URL 的情况下成功同步 124 个 STRM；实际请求返回 HTTP 302 到夸克 CDN 的 `.m3u8` 地址，CDN HEAD 返回 200，本服务转发视频流量为 0。当前 TV 模式采用 HLS 转码流，不能据此承诺原画下载直链或所有 Emby 客户端都能播放。NAS 客户端实播与长期授权稳定性尚待验证。设备数超限或令牌失效时停止重复确认，选择官方设备管理处理后再明确重新授权。
 
@@ -21,7 +21,7 @@
 界面职责：设置页仅配置唯一转存账号（普通 Cookie），所有分享转存、追剧写入使用该账号。播放页管理多个独立 TV 账号与各自的 STRM 同步任务；TV 只读授权不作为转存目标。保留已有普通 Cookie 播放配置（兼容旧部署），不自动把不同账号绑定或混用。
 
 ## 转存 → STRM → Emby 自动入库
-1. `docker-compose.yml` 默认把 `./strm` 挂载到云幕容器 `/app/strm`；也可以在 `.env` 设置 `STRM_HOST_DIR=/NAS/your/strm`。Emby 容器必须把同一个宿主目录挂载到自己的路径（例如 `/media/CineFlow-STRM`），且媒体库目录应包含这一映射。云幕「播放设置」中的 Emby STRM 路径填写的是 Emby 内路径，不是云幕容器路径。
+1. `docker-compose.yml` 默认把 `./strm` 挂载到幕鲸容器 `/app/strm`；也可以在 `.env` 设置 `STRM_HOST_DIR=/NAS/your/strm`。Emby 容器必须把同一个宿主目录挂载到自己的路径（例如 `/media/CineFlow-STRM`），且媒体库目录应包含这一映射。幕鲸「播放设置」中的 Emby STRM 路径填写的是 Emby 内路径，不是幕鲸容器路径。
 2. 设置唯一转存 Cookie 账号，在播放页把同一账号扫码授权。打开播放设置，选择它为“唯一转存账号对应的 TV 播放账号”，明确确认两者是同一个账号。创建覆盖存储目录的启用 STRM 任务（例如云端 `/电影`，输出 `QuarkTV/电影`）。Cookie 变更需重新确认。其他播放账号只按自己的任务同步，不会收到转存联动。
 3. 在 Emby 管理控制台创建专用 API Key，保存真实后端 Emby 地址（例如 `http://emby:8096`）、API Key 与容器内 STRM 路径，启用自动扫描。点击测试可读 `/Library/PhysicalPaths` 验证映射和权限，不触发扫描。
 4. 转存完成后触发对应任务，新增/更新 STRM 后合并通知 `POST /Library/Refresh`（Emby 官方 API，`X-Emby-Token` 请求头）；只表示 Emby 接受扫描请求，完成时间由 Emby 决定。未新增不触发重复扫描。同步失败不会导致重复转存。

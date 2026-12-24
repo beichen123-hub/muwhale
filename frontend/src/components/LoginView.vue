@@ -49,9 +49,9 @@ async function handleLogin() {
         </div>
         <div>
           <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-indigo-100 to-cyan-200 bg-clip-text text-transparent">
-            云幕 · CineFlow
+            幕鲸 · MuWhale
           </h1>
-          <p class="text-xs text-slate-400 mt-1">私人云端影院 · 发现与自动追剧</p>
+          <p class="text-xs text-slate-400 mt-1">让每一部好片，游进你的私人影院。</p>
         </div>
       </div>
 
@@ -97,7 +97,7 @@ async function handleLogin() {
           class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 hover:brightness-110 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition disabled:opacity-50"
         >
           <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />
-          <span>{{ loading ? '登录中...' : '进入云幕' }}</span>
+          <span>{{ loading ? '登录中...' : '进入幕鲸' }}</span>
           <ArrowRight v-if="!loading" class="w-4 h-4" />
         </button>
       </form>

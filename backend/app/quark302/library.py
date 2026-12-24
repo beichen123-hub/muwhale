@@ -171,7 +171,7 @@ class Library:
             if cfg["tv_enabled"] and not self.tv.available:
                 raise Problem("请先启动可选 TV 授权组件")
             if not cfg["tv_enabled"] and ("=" not in cookie or re.search(r"[\x00-\x1f\x7f]", cookie)):
-                raise Problem("请先在云幕设置中保存有效的夸克 Cookie")
+                raise Problem("请先在幕鲸设置中保存有效的夸克 Cookie")
             if cfg["mode"] == "direct" and not cfg["mobile"] and not cfg["tv_enabled"]:
                 raise Problem("仅直连需要移动端请求 URL 或 TV 扫码授权")
         return cfg

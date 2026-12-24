@@ -1,7 +1,8 @@
-# 云幕 · CineFlow
+# 幕鲸 · MuWhale
 
-> **专为夸克网盘资源打造的轻量级影院海报墙、自动追剧与内置 302 播放中心**  
-> 告别臃肿的 PT 下载器与多套杂糅工具，一站式完成 **夸克资源检索（PanSou）→ 自动转存与追剧 → 多账号 STRM 定时同步 → 内置 302 直连 / 原画中转 → Emby 自动刷新刮削 → 实时入库通知**。
+> **让每一部好片，游进你的私人影院。**  
+> 开源轻量级网盘影院海报墙、自动追剧与内置 302 播放中心（原名「云幕 CineFlow」，完全兼容旧版数据与 STRM 文件）。  
+> 一站式完成 **网盘资源检索（PanSou）→ 自动转存与追剧 → 多账号 STRM 定时同步 → 内置 302 直连 / 原画中转 → Emby 自动刷新刮削 → 实时入库通知**。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Quark Drive](https://img.shields.io/badge/%E5%A4%B8%E5%85%8B%E7%BD%91%E7%9B%98-%E6%B5%B7%E6%8A%A5%E5%A2%99%20%2B%20302-4f46e5.svg)](#核心特性)
@@ -9,6 +10,12 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-emerald.svg)](https://vuejs.org/)
 
 ---
+
+## v2.2.0 正式更名为「幕鲸 MuWhale」
+
+启用全新独立品牌名 **幕鲸 MuWhale**（「让每一部好片，游进你的私人影院。」），告别同名项目混淆。**完全兼容旧版 `./data`、`./strm` 及已有 Emby / 飞牛影视媒体库，无需重扫。** 新仓库与镜像地址：`beichen123-hub/muwhale` / `ghcr.io/beichen123-hub/muwhale:latest`。
+
+详见 [v2.2.0 更新说明](docs/release-v2.2.0.md)。
 
 ## v2.1.1 修复部分 4K 视频播放无声与飞牛 NAS 升级说明
 
@@ -34,7 +41,7 @@
 - **STRM 定时任务 & 一键「运行所有」**：按账号和目录配置每天定时同步时间，支持立即运行、一键运行所有、查看结果、编辑、删除（删除任务保留已生成 STRM 与网盘文件）。
 - **职责清晰的「设置」页 & Emby 官方 API 自动刷新**：
   - 独立配置接口（`/api/quark302/playback-config` 与 `/api/quark302/integration-config`），播放策略与存储/联动配置互不覆盖；
-  - 直观的 **三段路径映射图**（宿主机 `STRM_HOST_DIR` → 云幕容器 `/app/strm` → Emby 容器内路径）；
+  - 直观的 **三段路径映射图**（宿主机 `STRM_HOST_DIR` → 幕鲸容器 `/app/strm` → Emby 容器内路径）；
   - STRM 新增或更新后 8 秒防抖调用 Emby 官方 `POST /Library/Refresh` 全库扫描 API（先校验 `/Library/PhysicalPaths` 与 API Key 权限，无变动不重复刷库）。
 - **实时 `[q302]` 容器可观测日志**：每次 `redirect`（302）、`playlist`（HLS）、`proxy` / `proxy_done`（精确转发字节数）、`sync` 和 `error` 实时输出到容器 stdout（绝不记录 Cookie、签名 URL 或密钥）。
 - **免 Root 主力手机抓包指南**：新增 [docs/quark-mobile-capture.md](docs/quark-mobile-capture.md)，提供 iOS 免越狱 / 电脑安卓模拟器 / 参数复用等实用方案。
@@ -128,15 +135,15 @@
 
 ## 多种部署方式
 
-云幕采用 **Python FastAPI + Vue 3 + SQLite** 架构，无外置数据库依赖，支持多种部署方式。
+幕鲸采用 **Python FastAPI + Vue 3 + SQLite** 架构，无外置数据库依赖，支持多种部署方式。
 
 ### 方式一：Docker Compose 部署（NAS / Linux 推荐）
 
 适用于 **飞牛 fnOS、群晖、极空间、威联通、绿联 NAS** 及任意 Docker 主机：
 
 ```bash
-git clone https://github.com/beichen123-hub/cineflow.git
-cd cineflow
+git clone https://github.com/beichen123-hub/muwhale.git
+cd muwhale
 cp .env.example .env   # 可按需修改 STRM_HOST_DIR（须同时挂载到 Emby）
 docker compose up -d --build
 ```
@@ -145,8 +152,8 @@ docker compose up -d --build
 - **Emby 302 代理入口**：`http://<设备IP>:8099`
 - **飞牛影视试验代理入口**：`http://<设备IP>:8100`
 
-> 如需与 Emby 联动，请确保 `STRM_HOST_DIR` 对应的宿主机目录也挂载到了 Emby 容器（例如 Emby 挂载 `/media/CineFlow-STRM`），并在云幕 **「设置 → 2. STRM 自动生成与 Emby 刷新联动」** 中填写 Emby 容器内路径。  
-> 仓库已配置 GitHub Actions 自动构建 `amd64 / arm64` 镜像到 GHCR，也可将 `image:` 设为 `ghcr.io/beichen123-hub/cineflow:latest` 直接拉取运行。
+> 如需与 Emby 联动，请确保 `STRM_HOST_DIR` 对应的宿主机目录也挂载到了 Emby 容器（例如 Emby 挂载 `/media/MuWhale-STRM`，老用户继续保留原目录即可），并在幕鲸 **「设置 → 2. STRM 自动生成与 Emby 刷新联动」** 中填写 Emby 容器内路径。  
+> 仓库已配置 GitHub Actions 自动构建 `amd64 / arm64` 镜像到 GHCR，也可将 `image:` 设为 `ghcr.io/beichen123-hub/muwhale:latest` 直接拉取运行。
 
 ### 方式一（推荐）：飞牛 NAS（fnOS）免编译部署与升级
 
@@ -154,9 +161,9 @@ docker compose up -d --build
 
 ```yaml
 services:
-  cineflow:
-    image: ghcr.io/beichen123-hub/cineflow:latest
-    container_name: cineflow
+  muwhale:
+    image: ghcr.io/beichen123-hub/muwhale:latest
+    container_name: muwhale
     restart: unless-stopped
     ports:
       - "8090:8090"
@@ -198,9 +205,9 @@ services:
 ### 方式二：Docker 单条命令部署
 
 ```bash
-docker build -t cineflow:latest .
+docker build -t muwhale:latest .
 docker run -d \
-  --name cineflow \
+  --name muwhale \
   --restart unless-stopped \
   -p 8090:8090 \
   -p 8099:8099 \
@@ -212,7 +219,7 @@ docker run -d \
   -e Q302_BIND=0.0.0.0 \
   -e Q302_STRM_DIR=/app/strm \
   -e STRM_HOST_DIR=$(pwd)/strm \
-  cineflow:latest
+  muwhale:latest
 ```
 
 ---
@@ -222,25 +229,25 @@ docker run -d \
 环境要求：**Python 3.11+**、**Node.js 20+**（仅构建前端时需要）：
 
 ```bash
-git clone https://github.com/beichen123-hub/cineflow.git /opt/cineflow
-cd /opt/cineflow
+git clone https://github.com/beichen123-hub/muwhale.git /opt/muwhale
+cd /opt/muwhale
 
 cd frontend && npm ci && npm run build && cd ..
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
 
-DATA_DIR=/opt/cineflow/data Q302_STRM_DIR=/opt/cineflow/strm .venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090
+DATA_DIR=/opt/muwhale/data Q302_STRM_DIR=/opt/muwhale/strm .venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090
 ```
 
-确认可访问后写入 `/etc/systemd/system/cineflow.service` 并 `sudo systemctl enable --now cineflow` 守护运行。
+确认可访问后写入 `/etc/systemd/system/muwhale.service` 并 `sudo systemctl enable --now muwhale` 守护运行。
 
 ---
 
 ### 方式四：Windows 本机运行（无需 Docker）
 
 ```powershell
-git clone https://github.com/beichen123-hub/cineflow.git
-cd cineflow
+git clone https://github.com/beichen123-hub/muwhale.git
+cd muwhale
 
 cd frontend
 npm ci
@@ -287,10 +294,10 @@ cd frontend && npm ci && npm run dev
 | :--- | :--- | :--- |
 | `DATA_DIR` | `./data` | SQLite 数据库、`quark302` 索引与签名密钥目录 |
 | `Q302_BIND` | `127.0.0.1` | 302 代理监听地址（Docker Compose 默认设为 `0.0.0.0`） |
-| `Q302_STRM_DIR` | `<DATA_DIR>/strm` | 云幕容器内 STRM 实际输出目录 |
+| `Q302_STRM_DIR` | `<DATA_DIR>/strm` | 幕鲸容器内 STRM 实际输出目录 |
 | `STRM_HOST_DIR` | `./strm` | 宿主机共享 STRM 目录（供设置页三段路径映射展示与 Compose 挂载） |
-| `CINEFLOW_EMBY_PORT` | `8099` | Emby 302 代理宿主机端口（Compose） |
-| `CINEFLOW_FNTV_PORT` | `8100` | 飞牛影视试验代理宿主机端口（Compose） |
+| `MUWHALE_EMBY_PORT` | `8099` | Emby 302 代理宿主机端口（Compose，兼容旧变量 `CINEFLOW_EMBY_PORT`） |
+| `MUWHALE_FNTV_PORT` | `8100` | 飞牛影视试验代理宿主机端口（Compose，兼容旧变量 `CINEFLOW_FNTV_PORT`） |
 | `ADMIN_USER` / `ADMIN_PASS` | `admin` / `admin123` | 首次初始化管理员账号密码 |
 | `HTTP_PROXY` / `HTTPS_PROXY` | 空 | 可选代理（用于 Telegram 通知、TMDB、烂番茄、IMDb） |
 | `NO_PROXY` | 空 | 建议将内网 IP、夸克、豆瓣域名加入直连名单 |

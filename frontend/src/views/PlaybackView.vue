@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
               <Zap class="w-4 h-4" />
             </div>
             <div class="min-w-0">
-              <div class="text-sm font-semibold text-white truncate">云幕 302</div>
+              <div class="text-sm font-semibold text-white truncate">幕鲸 302</div>
               <div class="text-[11px] flex items-center gap-1.5" :class="state?.active?.length ? 'text-emerald-300' : 'text-slate-400'">
                 <i class="w-1.5 h-1.5 rounded-full" :class="state?.active?.length ? 'bg-emerald-400' : 'bg-slate-500'" />
                 {{ state?.active?.length ? '运行中' : state?.config?.enabled ? '未就绪' : '未启用' }}

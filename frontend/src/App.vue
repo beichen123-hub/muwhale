@@ -131,7 +131,7 @@ onUnmounted(() => {
 
 <template>
   <div v-if="!authChecked" class="min-h-screen flex items-center justify-center text-slate-400 text-sm">
-    正在进入云幕...
+    正在进入幕鲸...
   </div>
 
   <LoginView v-else-if="!authenticated" @logged-in="handleLoggedIn" />
@@ -146,9 +146,9 @@ onUnmounted(() => {
           </div>
           <div>
             <div class="text-sm sm:text-base font-bold tracking-tight bg-gradient-to-r from-white via-indigo-100 to-cyan-200 bg-clip-text text-transparent leading-tight">
-              云幕 <span class="font-medium text-xs text-slate-400">CineFlow</span>
+              幕鲸 <span class="font-medium text-xs text-slate-400">MuWhale</span>
             </div>
-            <div class="text-[10px] text-slate-500 leading-tight">私人云端影院 · 自动追更</div>
+            <div class="text-[10px] text-slate-500 leading-tight">私人影院 · 自动追更</div>
           </div>
         </div>
 

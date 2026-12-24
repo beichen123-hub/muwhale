@@ -145,7 +145,7 @@ onBeforeUnmount(() => clearInterval(timer))
           </div>
           <ArrowRight class="w-4 h-4 text-slate-500 hidden md:block" />
           <div class="rounded-lg bg-surface border border-white/10 p-2.5">
-            <div class="text-[11px] text-slate-400">② 云幕容器输出目录</div>
+            <div class="text-[11px] text-slate-400">② 幕鲸容器输出目录</div>
             <div class="font-mono text-cyan-200 break-all mt-1">{{ state.strm_output }}</div>
           </div>
           <ArrowRight class="w-4 h-4 text-slate-500 hidden md:block" />

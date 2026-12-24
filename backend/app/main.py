@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
                 scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="云幕 CineFlow", version="2.1.1", lifespan=lifespan)
+app = FastAPI(title="幕鲸 MuWhale", version="2.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -48,7 +48,7 @@ app.include_router(settings.router, dependencies=[Depends(require_auth)])
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "app": "云幕 CineFlow", "version": app.version}
+    return {"status": "ok", "app": "幕鲸 MuWhale", "version": app.version}
 
 
 # Serve built Vue frontend if present

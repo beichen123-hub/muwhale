@@ -196,7 +196,7 @@ class TVBridge:
     async def ready_id(self):
         row = await self.storage()
         if not row or row.get("disabled") or str(row.get("status")).lower() != "work":
-            raise Problem("请先在云幕完成夸克 TV 扫码授权")
+            raise Problem("请先在幕鲸完成夸克 TV 扫码授权")
         return int(row["id"])
 
     async def _page(self, path, page):

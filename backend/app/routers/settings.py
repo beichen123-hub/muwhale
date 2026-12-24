@@ -51,7 +51,7 @@ async def test_notify(req: TestNotifyRequest):
     cfg = req.settings or get_settings().notify
     return await send_notification(
         cfg,
-        title="云幕 · CineFlow 测试通知",
+        title="幕鲸 · MuWhale 测试通知",
         content="消息通知配置正常！后续追剧自动入库与 STRM 同步状态将通过此渠道推送。",
         force=True,
     )

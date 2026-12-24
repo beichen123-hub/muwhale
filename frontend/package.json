@@ -1,6 +1,6 @@
 {
-  "name": "quarkpilot-frontend",
-  "version": "2.1.1",
+  "name": "muwhale-frontend",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "scripts": {
