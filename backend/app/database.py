@@ -28,6 +28,18 @@ def get_conn():
 
 def init_db():
     with get_conn() as conn:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(transfer_logs)")}
+        if columns and "quark302_queued" not in columns:
+            backup = DB_PATH.with_name(f"{DB_PATH.name}.bak.302-{datetime.now():%Y%m%d-%H%M%S-%f}")
+            os.close(os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            dest = sqlite3.connect(backup)
+            try:
+                conn.backup(dest)
+                if dest.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    raise RuntimeError("升级前数据库备份校验失败")
+                logger.info("升级前数据库备份已校验 %s", backup.name)
+            finally:
+                dest.close()
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS app_settings (
@@ -80,6 +92,8 @@ def init_db():
             );
             """
         )
+        if "quark302_queued" not in {row[1] for row in conn.execute("PRAGMA table_info(transfer_logs)")}:
+            conn.execute("ALTER TABLE transfer_logs ADD COLUMN quark302_queued INTEGER DEFAULT 0")
     ensure_subscription_unique_indexes(allow_backup=True)
 
 
@@ -256,14 +270,15 @@ def add_log(
     files_count: int = 0,
     episodes: str = "",
     smartstrm_triggered: bool = False,
+    quark302_queued: bool = False,
 ) -> int:
     with get_conn() as conn:
         cur = conn.execute(
             """
             INSERT INTO transfer_logs (
                 subscription_id, title, action, share_url, save_dir,
-                files_count, episodes, smartstrm_triggered, status, message, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                files_count, episodes, smartstrm_triggered, status, message, created_at, quark302_queued
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 subscription_id,
@@ -277,6 +292,7 @@ def add_log(
                 status,
                 message,
                 now_str(),
+                int(quark302_queued),
             ),
         )
         return cur.lastrowid

@@ -351,7 +351,7 @@ async function submit() {
 
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-xs text-slate-400">夸克保存目录（自动建目录并通知 SmartStrm）</label>
+            <label class="text-xs text-slate-400">夸克保存目录（自动建目录，按设置同步 STRM）</label>
             <button
               v-if="dirManuallyEdited"
               type="button"

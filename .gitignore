@@ -1,5 +1,6 @@
 # Local runtime data & SQLite databases
 data/
+strm/
 *.db
 *.db-shm
 *.db-wal
@@ -23,3 +24,7 @@ npm-debug.log*
 修改意见.md
 .DS_Store
 Thumbs.db
+
+# TV authorization component private local secrets
+.env.tv
+

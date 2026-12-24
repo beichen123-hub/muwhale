@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { Compass, BellRing, History, Settings, Sparkles, LogOut } from 'lucide-vue-next'
+import { Compass, BellRing, History, Settings, Sparkles, LogOut, Tv } from 'lucide-vue-next'
 import { api, setToken } from './api/client'
 import { isMediaSubscribed } from './utils/subscriptionMatch'
 import LoginView from './components/LoginView.vue'
@@ -8,6 +8,7 @@ import DiscoverView from './views/DiscoverView.vue'
 import SubscriptionsView from './views/SubscriptionsView.vue'
 import LogsView from './views/LogsView.vue'
 import SettingsView from './views/SettingsView.vue'
+import PlaybackView from './views/PlaybackView.vue'
 import MediaDetailModal from './components/MediaDetailModal.vue'
 import DownloadModal from './components/DownloadModal.vue'
 import SubscribeModal from './components/SubscribeModal.vue'
@@ -17,7 +18,7 @@ const authenticated = ref(false)
 const currentUser = ref('')
 const isDefaultPassword = ref(false)
 
-const activeTab = ref('discover')
+const activeTab = ref(location.hash === '#playback' ? 'playback' : 'discover')
 const subsList = ref([])
 
 function isItemSubscribed(item) {
@@ -112,6 +113,7 @@ function onUnauthorized() {
 const navItems = [
   { id: 'discover', label: '发现', icon: Compass },
   { id: 'subscriptions', label: '追剧', icon: BellRing },
+  { id: 'playback', label: '播放', icon: Tv },
   { id: 'logs', label: '日志', icon: History },
   { id: 'settings', label: '设置', icon: Settings },
 ]
@@ -155,7 +157,7 @@ onUnmounted(() => {
             v-for="nav in navItems"
             :key="nav.id"
             @click="activeTab = nav.id"
-            class="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
+            class="flex items-center gap-1.5 px-2 lg:px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
             :class="
               activeTab === nav.id
                 ? 'bg-gradient-to-r from-indigo-500/90 to-cyan-500/90 text-white shadow shadow-indigo-500/20'
@@ -205,12 +207,13 @@ onUnmounted(() => {
         @changed="subsList = $event"
       />
       <LogsView v-else-if="activeTab === 'logs'" />
-      <SettingsView v-else-if="activeTab === 'settings'" @toast="pushToast" />
+      <PlaybackView v-else-if="activeTab === 'playback'" @toast="pushToast" @settings="activeTab = 'settings'" />
+      <SettingsView v-else-if="activeTab === 'settings'" @toast="pushToast" @playback="activeTab = 'playback'" />
     </main>
 
     <!-- Floating Glass Mobile Bottom Tab Bar -->
     <nav class="sm:hidden fixed bottom-3 inset-x-3 z-40">
-      <div class="grid grid-cols-4 h-16 rounded-2xl border border-white/15 bg-surface/85 backdrop-blur-2xl shadow-2xl shadow-black/70 px-1">
+      <div class="grid grid-cols-5 h-16 rounded-2xl border border-white/15 bg-surface/85 backdrop-blur-2xl shadow-2xl shadow-black/70 px-1">
         <button
           v-for="nav in navItems"
           :key="nav.id"

@@ -354,7 +354,7 @@ async function handleManualSave(resItem, useSelected = false) {
       payload.pdir_fid = previewData.value.pdir_fid || '0'
     }
     const res = await api.saveManual(payload)
-    emit('toast', { type: 'success', text: res.message || '转存成功并已通知 SmartStrm' })
+    emit('toast', { type: 'success', text: res.message || '转存成功' })
     emit('close')
   } catch (e) {
     emit('toast', { type: 'error', text: `转存失败: ${e.message}` })
@@ -389,7 +389,7 @@ function formatSize(bytes) {
       <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
         <div>
           <h2 class="text-base font-semibold text-white">夸克资源检索 · {{ item?.title }}</h2>
-          <p class="text-xs text-slate-400 mt-0.5">由 PanSou 聚合检索，转存后自动触发 SmartStrm 生成 .strm</p>
+          <p class="text-xs text-slate-400 mt-0.5">由 PanSou 聚合检索，转存后按播放设置同步 STRM</p>
         </div>
         <button
           ref="closeBtnRef"

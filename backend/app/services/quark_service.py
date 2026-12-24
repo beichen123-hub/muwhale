@@ -250,7 +250,7 @@ class QuarkClient:
                 if status == 3:
                     raise RuntimeError(t_data.get("message") or "夸克后台转存任务失败")
 
-            return {"ok": True, "message": "转存任务已提交（后台处理中）", "count": len(fid_list)}
+            return {"ok": True, "pending": True, "message": "转存任务已提交（后台处理中）", "count": len(fid_list)}
 
     async def collect_save_candidates(
         self,

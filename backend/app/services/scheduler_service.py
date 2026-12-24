@@ -9,7 +9,7 @@ from app.services.notify_service import send_notification
 from app.services.pansou_service import search_quark_resources
 from app.services.quark_service import QuarkClient, extract_episode_number, parse_share_id
 from app.services.settings_service import get_settings
-from app.services.smartstrm_service import trigger_smartstrm
+from app.services.strm_service import after_transfer, legacy_result
 
 logger = logging.getLogger("quarkpilot.scheduler")
 
@@ -173,11 +173,9 @@ async def run_subscription_check(sub_id: int) -> Dict[str, Any]:
         merged_eps = sorted(set(saved_eps + new_eps))
         ep_desc = ", ".join(f"E{e:02d}" for e in new_eps) if new_eps else f"{len(to_save)}个文件"
 
-        # 4. Trigger SmartStrm Webhook
-        strm_res = await trigger_smartstrm(settings.smartstrm, normalized_dir, category=sub["category"])
-        strm_ok = bool(strm_res.get("ok"))
+        strm_res = await after_transfer(settings, normalized_dir, sub["category"], target_fid, save_res)
 
-        summary = f"转存成功 ({ep_desc})，SmartStrm: {'已触发' if strm_ok else strm_res.get('message', '未触发')}"
+        summary = f"转存成功 ({ep_desc}) · {strm_res['message']}"
         with get_conn() as conn:
             conn.execute(
                 """
@@ -207,17 +205,19 @@ async def run_subscription_check(sub_id: int) -> Dict[str, Any]:
             save_dir=normalized_dir,
             files_count=len(to_save),
             episodes=ep_desc,
-            smartstrm_triggered=strm_ok,
+            smartstrm_triggered=bool(legacy_result(strm_res).get("ok")),
+            quark302_queued=bool(strm_res.get("queued")),
         )
 
         notify_body = (
             f"影视: {title}\n"
             f"新增: {ep_desc} ({len(to_save)} 个文件)\n"
             f"目录: {normalized_dir}\n"
-            f"SmartStrm: {strm_res.get('message', '')}"
+            f"{strm_res['message']}"
         )
         await send_notification(settings.notify, f"追剧更新入库: {title}", notify_body, is_error=False)
-        return {"ok": True, "updated": True, "message": summary, "save_res": save_res, "smartstrm": strm_res}
+        return {"ok": True, "updated": True, "message": summary, "save_res": save_res,
+                "smartstrm": legacy_result(strm_res), "strm": strm_res}
     except Exception as e:
         msg = f"转存失败: {e}"
         _update_sub_status(sub_id, msg)

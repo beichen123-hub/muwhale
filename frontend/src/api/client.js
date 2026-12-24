@@ -94,6 +94,37 @@ export const api = {
   runSubscription: (id) => request(`/api/subscriptions/${id}/run`, { method: 'POST' }),
   listLogs: (limit = 100) => request(`/api/subscriptions/logs/all?limit=${limit}`),
 
+  playbackStatus: () => request('/api/quark302/status'),
+  storageList: () => request('/api/quark302/storages'),
+  cookieStorageAdd: (data) => request('/api/quark302/cookie-storages', {method:'POST', body:JSON.stringify(data)}),
+  cookieStorageUpdate: (aid, data) => request('/api/quark302/cookie-storages/' + encodeURIComponent(aid), {method:'PUT', body:JSON.stringify(data)}),
+  cookieStorageDelete: (aid) => request('/api/quark302/cookie-storages/' + encodeURIComponent(aid), {method:'DELETE'}),
+  cookieStorageTest: (aid) => request('/api/quark302/cookie-storages/' + encodeURIComponent(aid) + '/test', {method:'POST', body:'{}'}),
+  storageAdd: name => request('/api/quark302/storages',{method:'POST',body:JSON.stringify({name})}),
+  storageRename: (aid,name) => request('/api/quark302/storages/'+encodeURIComponent(aid),{method:'PUT',body:JSON.stringify({name})}),
+  storageStatus: aid => request('/api/quark302/storages/'+encodeURIComponent(aid)+'/status'),
+  storageAuth: (aid,op) => request('/api/quark302/storages/'+encodeURIComponent(aid)+'/auth/'+op,{method:'POST',body:'{}'}),
+  storageFolders: (aid,path,page=1) => request('/api/quark302/storages/'+encodeURIComponent(aid)+'/folders?path='+encodeURIComponent(path)+'&page='+page),
+  taskList: () => request('/api/quark302/tasks'),
+  taskSave: (data,id='') => request('/api/quark302/tasks'+(id?'/'+encodeURIComponent(id):''),{method:id?'PUT':'POST',body:JSON.stringify(data)}),
+  taskRun: id => request('/api/quark302/tasks/'+encodeURIComponent(id)+'/run',{method:'POST',body:'{}'}),
+  taskRunAll: () => request('/api/quark302/tasks/run-all',{method:'POST',body:'{}'}),
+  taskDelete: id => request('/api/quark302/tasks/'+encodeURIComponent(id),{method:'DELETE'}),
+  tvStatus: () => request('/api/quark302/tv/status'),
+  tvFolders: (path, page=1) => request('/api/quark302/tv/folders?path='+encodeURIComponent(path)+'&page='+page),
+  tvAction: op => request('/api/quark302/tv/' + op, {method:'POST', body:'{}'}),
+  playbackFiles: (q, page) => request('/api/quark302/files?' + new URLSearchParams({q, page})),
+  savePlayback: cfg => request('/api/quark302/config', {method: 'PUT', body: JSON.stringify(cfg)}),
+  savePlaybackConfig: cfg => request('/api/quark302/playback-config', {method: 'PUT', body: JSON.stringify(cfg)}),
+  saveIntegrationConfig: cfg => request('/api/quark302/integration-config', {method: 'PUT', body: JSON.stringify(cfg)}),
+  playbackAction: (op, data = {}) => request('/api/quark302/' + op, {method: 'POST', body: JSON.stringify(data)}),
+  async playlist(id, aid = 'cineflow') {
+    const res = await fetch('/api/quark302/playlist/' + encodeURIComponent(id) + '?' + new URLSearchParams({aid}), {
+      headers: {Authorization: 'Bearer ' + getToken()}, cache: 'no-store',
+    })
+    if (!res.ok) throw new Error((await res.json()).detail || '播放列表下载失败')
+    return res.blob()
+  },
   // Settings
   getSettings: () => request('/api/settings'),
   saveSettings: (payload) => request('/api/settings', { method: 'PUT', body: JSON.stringify(payload) }),

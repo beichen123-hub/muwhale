@@ -31,7 +31,7 @@ onMounted(loadLogs)
     <div class="flex items-center justify-between">
       <div>
         <h2 class="text-lg font-semibold text-white">转存与调度日志</h2>
-        <p class="text-xs text-slate-400 mt-0.5">记录每次夸克转存、订阅追更以及 SmartStrm Webhook 触发结果</p>
+        <p class="text-xs text-slate-400 mt-0.5">转存、追更与 STRM 任务提交记录。实际写入结果见「播放」。</p>
       </div>
       <button
         @click="loadLogs"
@@ -51,7 +51,7 @@ onMounted(loadLogs)
               <th class="px-4 py-3 font-medium">影视</th>
               <th class="px-4 py-3 font-medium">类型</th>
               <th class="px-4 py-3 font-medium">状态</th>
-              <th class="px-4 py-3 font-medium">SmartStrm</th>
+              <th class="px-4 py-3 font-medium">STRM 同步</th>
               <th class="px-4 py-3 font-medium">详情</th>
             </tr>
           </thead>
@@ -79,11 +79,12 @@ onMounted(loadLogs)
                 </span>
               </td>
               <td class="px-4 py-3 whitespace-nowrap">
+                <span v-if="l.quark302_queued" class="text-emerald-300 whitespace-nowrap">内置已入队</span>
                 <span
-                  v-if="l.smartstrm_triggered"
+                  v-else-if="l.smartstrm_triggered"
                   class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300"
                 >
-                  已触发
+                  SmartStrm
                 </span>
                 <span v-else class="text-slate-500">-</span>
               </td>

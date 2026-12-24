@@ -127,7 +127,7 @@ onMounted(loadSubs)
       <div>
         <h2 class="text-lg font-semibold text-white">追剧自动订阅</h2>
         <p class="text-xs text-slate-400 mt-0.5">
-          到点自动检查绑定链接或调用 PanSou 搜索夸克新集数 → 增量转存 → 触发 SmartStrm 生成 .strm
+          定时检查分享链接或搜索新集数，增量转存后按播放设置同步 STRM
         </p>
       </div>
       <button

@@ -1,12 +1,28 @@
 # 云幕 · CineFlow
 
-> **专为夸克网盘资源打造的轻量级影院海报墙与全自动追剧系统**  
-> 告别臃肿的 PT 下载器与繁琐插件，专注 **夸克网盘影视资源检索（PanSou）→ 内置夸克一键/定时转存 → 实时入库消息通知 → 可选 SmartStrm 302 秒播**。
+> **专为夸克网盘资源打造的轻量级影院海报墙、自动追剧与内置 302 播放中心**  
+> 告别臃肿的 PT 下载器与多套杂糅工具，一站式完成 **夸克资源检索（PanSou）→ 自动转存与追剧 → 多账号 STRM 定时同步 → 内置 302 直连 / 原画中转 → Emby 自动刷新刮削 → 实时入库通知**。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
-[![Quark Drive](https://img.shields.io/badge/%E5%A4%B8%E5%85%8B%E7%BD%91%E7%9B%98-%E4%B8%93%E5%B1%9E%E6%B5%B7%E6%8A%A5%E5%A2%99-4f46e5.svg)](#核心特性)
+[![Quark Drive](https://img.shields.io/badge/%E5%A4%B8%E5%85%8B%E7%BD%91%E7%9B%98-%E6%B5%B7%E6%8A%A5%E5%A2%99%20%2B%20302-4f46e5.svg)](#核心特性)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-emerald.svg)](https://vuejs.org/)
+
+---
+
+## v2.0 重大更新
+
+- **内置 SmartStrm 风格「302 播放中心」**：全新左侧栏工作台（`任务管理` / `存储管理` / `存储浏览` / `302 播放策略` / `播放日志`），可独立替代外部 STRM/302 工具（仍保留可选 SmartStrm Webhook 备用）。
+- **多账号夸克 Cookie + 移动端参数**：支持主账号与多个独立播放账号（如「夸克主」「夸克二」，上限 20）；支持自定义改名、目录浏览、有效性实时检测徽章、从 Quark302 `settings.json` / `cURL` 智能粘贴提取与参数完整性校验。
+- **零抓包原画回落（已修复大文件 4K 限制）**：不填移动端参数时，网关默认「智能回落」自动使用夸克桌面端 `User-Agent` 拉取原画下载流中转播放（避免普通浏览器 UA 触发 `code 23018` 大文件限制）；补填移动参数后无缝切换纯 302 直连，无需重扫 STRM。
+- **STRM 定时任务 & 一键「运行所有」**：按账号和目录配置每天定时同步时间，支持立即运行、一键运行所有、查看结果、编辑、删除（删除任务保留已生成 STRM 与网盘文件）。
+- **职责清晰的「设置」页 & Emby 官方 API 自动刷新**：
+  - 独立配置接口（`/api/quark302/playback-config` 与 `/api/quark302/integration-config`），播放策略与存储/联动配置互不覆盖；
+  - 直观的 **三段路径映射图**（宿主机 `STRM_HOST_DIR` → 云幕容器 `/app/strm` → Emby 容器内路径）；
+  - STRM 新增或更新后 8 秒防抖调用 Emby 官方 `POST /Library/Refresh` 全库扫描 API（先校验 `/Library/PhysicalPaths` 与 API Key 权限，无变动不重复刷库）。
+- **实时 `[q302]` 容器可观测日志**：每次 `redirect`（302）、`playlist`（HLS）、`proxy` / `proxy_done`（精确转发字节数）、`sync` 和 `error` 实时输出到容器 stdout（绝不记录 Cookie、签名 URL 或密钥）。
+- **免 Root 主力手机抓包指南**：新增 [docs/quark-mobile-capture.md](docs/quark-mobile-capture.md)，提供 iOS 免越狱 / 电脑安卓模拟器 / 参数复用等实用方案。
+- **13 大榜单 + 2000–2026 年份筛选**：首页新增 `国外电影` 榜单，全部榜单支持按 `2000–2026` 逐年筛选与按年份排序。
 
 ---
 
@@ -18,7 +34,7 @@
 ### 剧集详情页（豆瓣 + 烂番茄 + IMDb + TMDB 四方评分）
 ![剧集详情与评分](docs/screenshots/detail.png)
 
-### 一站式后台设置（夸克网盘 / PanSou / SmartStrm 302 / 入库通知）
+### 一站式后台设置（唯一主存储 / 路径映射与 Emby 刷新 / PanSou / 通知）
 ![后台设置](docs/screenshots/settings.png)
 
 ### 手机端深度适配（3 列海报墙 + 悬浮玻璃底栏 + 底部抽屉弹窗）
@@ -28,98 +44,81 @@
 
 ---
 
-## 为什么做「云幕 · CineFlow」？
-
-很多影音玩家已经不玩 PT 了，日常追剧全靠**夸克网盘**，但传统工具（如 MoviePilot）偏重 PT 站点保号、做种和下载器配置，体积庞大、门槛偏高。
-
-**云幕 · CineFlow** 专为**夸克网盘党**设计，把整条链路精简到一个轻量单容器中：
+## 工作链路
 
 ```text
-豆瓣/TMDB 热门海报墙（发现想看的剧）
-   ├── 点击「下载」→ 调用 PanSou 搜夸克资源 → 预览选集/改目录或一键选优 → 自动转存到你的夸克网盘
-   └── 点击「订阅」→ 按 Cron 定时自动搜夸克新集 → 增量转存缺失集数（自动过滤广告文件）
+豆瓣 / TMDB 热门海报墙（2000-2026 年份筛选 + 四方评分）
+   ├── 点击「下载」→ PanSou 搜夸克资源 → 预览选集 / 一键选优 → 转存至唯一主存储账号
+   └── 点击「订阅」→ Cron 定时搜新集 → 增量转存缺失集数（自动过滤广告文件）
                          │
                          ├──→ 实时推送入库通知（Telegram / 企业微信 / Bark / Webhook）
-                         └──→ 可选触发 SmartStrm Webhook → 秒级生成 .strm → Emby / Jellyfin 302 直链播放
+                         ├──→ 自动派发 STRM 同步 → 写入共享目录（STRM_HOST_DIR ↔ /app/strm ↔ Emby）
+                         └──→ 8 秒防抖调用 Emby 官方 API 刷新媒体库（POST /Library/Refresh）
+                                       │
+                                       ▼
+                     播放器连 302 代理端口（默认 8099）
+                       ├── 已配移动端参数 → HTTP 302 直连夸克 CDN（不占上行带宽）
+                       └── 仅填网页 Cookie → 智能回落原画中转（零抓包，适合局域网）
 ```
 
 ---
 
 ## 核心特性
 
-- **夸克网盘资源专属海报墙**
-  - 原生内置夸克网盘客户端能力：后台直接配置夸克 Cookie、一键检测登录态与剩余容量、按 **电视剧 / 电影 / 动漫 / 综艺** 自动规划目录结构（如 `/电视剧/剧名 (年份)/Season 1`），支持手动预览分享目录勾选集数、自动过滤 `.txt`/推广图等广告文件。
-- **12 大实时影视榜单 + 四方权威评分**
-  - 内置豆瓣实时热榜、近期热剧、国产新剧、美剧、韩剧、日剧、动漫、综艺、院线热映、热门电影、TMDB 热播、TMDB 连载，严格 24 条整行对齐。
-  - 点击任意剧集弹出详情页，聚合展示 **豆瓣评分（含评价人数）+ 烂番茄新鲜度 + IMDb 评分 + TMDB 评分**、高清剧照、剧情简介与演职员。
+- **夸克网盘专属海报墙 & 13 大榜单**
+  - 内置豆瓣实时热榜、近期热剧、国产新剧、美剧、韩剧、日剧、动漫、综艺、院线热映、热门电影、国外电影、TMDB 热播、TMDB 连载；全部榜单支持 **2000–2026 逐年筛选** 与年份排序。
+  - 详情页聚合 **豆瓣评分 + 烂番茄新鲜度 + IMDb 评分 + TMDB 评分**、高清剧照、简介与演职员。
 - **全自动追剧订阅调度**
-  - 支持按 Cron 定时检查更新：优先追踪已绑定的持续更新夸克链接，失效或无更新时自动回退 PanSou 重搜夸克新链，按 `S01E0X / EP / 第X集` 智能识别并**仅增量转存缺失集数**；内置原子事务与唯一约束，杜绝重复订阅和重复调度。
-- **实时入库通知推送（4 大渠道）**
-  - 详见下方 [入库通知与消息推送](#入库通知与消息推送) 章节。
-- **可选联动 SmartStrm（夸克 302 秒播）**
-  - 转存完成后秒级回调 [SmartStrm](https://github.com/Cp0204/SmartStrm) Webhook，精准局部扫描对应目录生成 `.strm`，配合 Emby / Jellyfin / 飞牛影视实现不占本地硬盘的 302 直链秒播。
+  - 优先追踪已绑定分享链接，失效或无更新时回退 PanSou 重搜，按 `S01E0X / EP / 第X集` 智能识别并仅增量转存缺失集数；自动过滤推广/说明文件。
+- **内置 302 播放中心（SmartStrm 风格工作台）**
+  - **任务管理**：表格展示 `任务名 | 存储 | 路径 | 定时 | 下次运行 | 操作`，支持 **`运行所有`**、**添加任务**、单任务运行/编辑/详情/删除；
+  - **存储管理**：支持主存储账号（可自定义重命名）+ 最多 20 个独立夸克 Cookie + 移动端参数账号，实时显示检测结果与 `401` 失效提示；
+  - **存储浏览**：在线浏览真实网盘目录，或搜索已索引视频并执行取链测试 / 导出 M3U；
+  - **302 播放策略**：Emby（`8099`）/ 飞牛影视（`8100` 试验端口）入口一键复制，卡片式播放模式（`智能回落` / `仅直连` / `仅原画中转`），画质档位、HLS 分片补全与客户端分流规则矩阵；
+  - **播放日志**：页面筛选查看 + 容器 stdout `[q302]` 实时结构化日志（含 `proxy_done` 精确字节数）。
+- **入库通知与消息推送（4 大渠道）**
+  - 支持 **Telegram Bot**、**企业微信群机器人**、**Bark (iOS)**、**自定义 Webhook (POST JSON)**，覆盖手动转存、追剧新增与异常告警，后台一键测试。
 - **账号密码保护 & 手机端深度适配**
-  - 全站 API 登录鉴权（后台随时改密）；手机端自动切换悬浮玻璃底栏与底部抽屉式弹窗。
+  - 全站 API 登录鉴权（后台随时改密）；手机端悬浮底栏与底部抽屉弹窗。
+- **可选：夸克 TV 扫码模式（实验性）**
+  - 可配合独立 OpenList v4.2.10 容器启用扫码授权（详见 [docs/quark-tv.md](docs/quark-tv.md)）。因受夸克官方设备数量限制且返回 `.m3u8` HLS 转码流，**日常主力推荐使用 Cookie + 移动端参数模式**。
 
 ---
 
-## 入库通知与消息推送
-
-每次夸克资源入库或追剧遇到异常，云幕都会第一时间通过你配置的渠道推送消息：
-
-### 触发场景
-- **手动转存 / 一键自动选优成功**：通知影片名称、转存集数/文件数、夸克目标目录以及 SmartStrm 触发状态；
-- **订阅自动追更发现新集并入库**：推送新增集数（例如 `E05, E06`）、夸克目录与入库状态；
-- **异常告警（可选开关）**：PanSou 搜索失败、夸克 Cookie 过期或转存异常时及时提醒。
-
-### 推送内容示例
-```text
-追剧更新入库: 人生切割术
-影视: 人生切割术
-新增: E07, E08 (2 个文件)
-目录: /电视剧/人生切割术 (2022)/Season 2
-SmartStrm: 已触发 SmartStrm (tv) -> /电视剧/人生切割术 (2022)/Season 2
-```
-
-### 支持的通知渠道（后台可视化配置 + 一键发送测试）
-| 渠道 | 所需配置 | 说明 |
-| :--- | :--- | :--- |
-| **Telegram Bot** | `Bot Token` + `Chat ID` | 支持自定义反代 API 地址或走环境变量代理 |
-| **企业微信群机器人** | `Webhook URL` | 自动以 Markdown 卡片格式推送到微信/企业微信 |
-| **Bark (iOS)** | `https://api.day.app/<DeviceKey>` | 支持自建 Bark 服务端，iPhone 实时弹窗提醒 |
-| **自定义 Webhook** | 任意接收 `POST JSON` 的接口 | 发送 `{"title", "content", "level"}`，可自由对接飞书、钉钉、Gotify、ntfy 等 |
-
----
-
-## 依赖说明（先看这一段）
+## 依赖说明
 
 | 组件 | 是否必需 | 说明 |
 | :--- | :---: | :--- |
-| **PanSou（盘搜）** | **必需** | 云幕本身不内置爬虫，搜索夸克资源需配置一个可用的 [fish2018/pansou](https://github.com/fish2018/pansou) API 地址（自建或可用公网实例均可） |
-| **夸克网盘 Cookie** | **必需** | 用于后台校验容量、预览分享和自动转存文件 |
-| **quark-auto-save (QAS)** | **不需要** | 云幕已内置夸克转存和定时追更引擎，无需额外安装 QAS |
-| **SmartStrm** | **可选** | 装了可自动生成 `.strm` 给 Emby/Jellyfin 302 播放；**不装完全不影响云幕搜片、夸克转存、自动追剧和入库通知**，直接用夸克 App / Infuse / VidHub / 飞牛影视直连网盘即可观看 |
-| **TMDB API Key** | **可选** | 填上可开启 TMDB 榜单、高清横幅和 TMDB 评分；不填也可正常使用豆瓣全部榜单、烂番茄与 IMDb 评分 |
+| **PanSou（盘搜）** | **必需** | 搜索夸克资源需配置可用的 [fish2018/pansou](https://github.com/fish2018/pansou) API 地址 |
+| **夸克网盘 Cookie** | **必需** | 用于主账号转存、追剧及播放取链；播放端可额外添加多个独立 Cookie 账号 |
+| **夸克移动端参数** | **可选** | 填上即走 **纯 302 直连夸克 CDN**；不填也可在「智能回落」下直接原画中转播放（获取指引：[docs/quark-mobile-capture.md](docs/quark-mobile-capture.md)） |
+| **Emby API Key** | **可选** | 填上可实现新增/变更 STRM 后自动通知 Emby 扫描媒体库（官方 `POST /Library/Refresh`） |
+| **SmartStrm** | **不需要** | 已内置 302 播放中心与 STRM 同步引擎；关闭内置网关时仍可保留原 SmartStrm Webhook 联动 |
+| **TMDB API Key** | **可选** | 填上可开启 TMDB 榜单、高清横幅和 TMDB 评分 |
 
 ---
 
 ## 多种部署方式
 
-云幕采用 **Python FastAPI + Vue 3 单端口托管 + SQLite** 架构，无外置数据库依赖，不局限于 NAS 或 Docker，几乎可以在任何设备上运行。
+云幕采用 **Python FastAPI + Vue 3 + SQLite** 架构，无外置数据库依赖，支持多种部署方式。
 
-### 方式一：Docker Compose 部署（NAS / Linux / 通用推荐）
+### 方式一：Docker Compose 部署（NAS / Linux 推荐）
 
-适用于 **飞牛 fnOS、群晖、极空间、威联通、绿联 NAS** 以及任意安装了 Docker 的 Linux / macOS / Windows 主机：
+适用于 **飞牛 fnOS、群晖、极空间、威联通、绿联 NAS** 及任意 Docker 主机：
 
 ```bash
 git clone https://github.com/beichen123-hub/cineflow.git
 cd cineflow
+cp .env.example .env   # 可按需修改 STRM_HOST_DIR（须同时挂载到 Emby）
 docker compose up -d --build
 ```
 
-启动后浏览器访问：`http://<设备IP>:8090`
+- **管理页面**：`http://<设备IP>:8090`
+- **Emby 302 代理入口**：`http://<设备IP>:8099`
+- **飞牛影视试验代理入口**：`http://<设备IP>:8100`
 
-> 仓库已配置 GitHub Actions 自动构建 `amd64 / arm64` 镜像到 GHCR，也可以直接将 `docker-compose.yml` 中的 `image:` 设为 `ghcr.io/beichen123-hub/cineflow:latest`（注释掉 `build: .`）免编译直接拉取运行。
+> 如需与 Emby 联动，请确保 `STRM_HOST_DIR` 对应的宿主机目录也挂载到了 Emby 容器（例如 Emby 挂载 `/media/CineFlow-STRM`），并在云幕 **「设置 → 2. STRM 自动生成与 Emby 刷新联动」** 中填写 Emby 容器内路径。  
+> 仓库已配置 GitHub Actions 自动构建 `amd64 / arm64` 镜像到 GHCR，也可将 `image:` 设为 `ghcr.io/beichen123-hub/cineflow:latest` 直接拉取运行。
 
 ---
 
@@ -131,153 +130,81 @@ docker run -d \
   --name cineflow \
   --restart unless-stopped \
   -p 8090:8090 \
+  -p 8099:8099 \
+  -p 8100:8100 \
   -v $(pwd)/data:/app/data \
+  -v $(pwd)/strm:/app/strm \
   -e TZ=Asia/Shanghai \
   -e DATA_DIR=/app/data \
+  -e Q302_BIND=0.0.0.0 \
+  -e Q302_STRM_DIR=/app/strm \
+  -e STRM_HOST_DIR=$(pwd)/strm \
   cineflow:latest
 ```
 
 ---
 
-### 方式三：Linux 服务器原生部署（无需 Docker，systemd 守护常驻）
+### 方式三：Linux 原生部署（systemd 常驻，无需 Docker）
 
-适用于 **Ubuntu / Debian / CentOS / 树莓派 / 轻量云服务器**，环境要求 **Python 3.10+** 与 **Node.js 18+**（仅编译前端时需要 Node）：
+环境要求：**Python 3.11+**、**Node.js 20+**（仅构建前端时需要）：
 
 ```bash
-# 1. 拉取代码
 git clone https://github.com/beichen123-hub/cineflow.git /opt/cineflow
 cd /opt/cineflow
 
-# 2. 编译前端静态页面
-cd frontend
-npm install
-npm run build
-cd ..
-
-# 3. 创建 Python 虚拟环境并安装后端依赖
+cd frontend && npm ci && npm run build && cd ..
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
 
-# 4. 前台试运行（确认能访问 http://<IP>:8090）
-DATA_DIR=/opt/cineflow/data .venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090
+DATA_DIR=/opt/cineflow/data Q302_STRM_DIR=/opt/cineflow/strm .venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090
 ```
 
-确认无误后配置 `systemd` 开机自启（`/etc/systemd/system/cineflow.service`）：
-
-```ini
-[Unit]
-Description=CineFlow Quark Cloud Poster Wall
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/cineflow
-Environment="DATA_DIR=/opt/cineflow/data"
-Environment="TZ=Asia/Shanghai"
-ExecStart=/opt/cineflow/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-启用并启动服务：
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now cineflow
-sudo systemctl status cineflow
-```
+确认可访问后写入 `/etc/systemd/system/cineflow.service` 并 `sudo systemctl enable --now cineflow` 守护运行。
 
 ---
 
-### 方式四：Windows 本机直接运行（无需 Docker）
-
-环境要求：**Python 3.10+**、**Node.js 18+**（打开 PowerShell 执行）：
+### 方式四：Windows 本机运行（无需 Docker）
 
 ```powershell
 git clone https://github.com/beichen123-hub/cineflow.git
 cd cineflow
 
-# 1. 编译前端
 cd frontend
-npm install
+npm ci
 npm run build
 cd ..
 
-# 2. 安装后端依赖并启动
 python -m venv .venv
 .\.venv\Scripts\pip install -r backend\requirements.txt
 .\.venv\Scripts\uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090
 ```
 
-启动后浏览器打开：`http://127.0.0.1:8090`
-
 ---
 
-### 方式五：macOS / 开发者前后端分离模式
-
-适合想二次开发或自定义 UI 的朋友：
+### 方式五：开发者前后端分离模式
 
 ```bash
-# 终端 1：启动 FastAPI 后端（热重载）
+# 终端 1：后端
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements.txt
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8090 --reload
 
-# 终端 2：启动 Vite 前端开发服务器（自动代理 /api 到 8090）
-cd frontend
-npm install
-npm run dev
+# 终端 2：前端
+cd frontend && npm ci && npm run dev
 ```
-
-开发模式访问：`http://localhost:5173`
-
----
-
-## 反向代理示例（外网访问）
-
-- **Lucky（推荐）**：在「Web 服务」规则下新增反向代理子规则，前端填你的域名，后端填 `http://<内网IP>:8090`。
-- **Nginx**：
-  ```nginx
-  server {
-      listen 80;
-      server_name ys.example.com;
-
-      location / {
-          proxy_pass http://127.0.0.1:8090;
-          proxy_set_header Host $host;
-          proxy_set_header X-Real-IP $remote_addr;
-          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-          proxy_set_header X-Forwarded-Proto $scheme;
-      }
-  }
-  ```
-- **Caddy**：
-  ```caddyfile
-  ys.example.com {
-      reverse_proxy 127.0.0.1:8090
-  }
-  ```
 
 ---
 
 ## 首次使用配置指南
 
-1. **登录系统**
-   - 首次启动默认账号：`admin`，默认密码：`admin123`（可通过环境变量 `ADMIN_USER` / `ADMIN_PASS` 在首次初始化前自定义）。
-   - 登录后请第一时间前往 **「设置」→「登录账号密码设置」** 修改密码。
-2. **配置夸克网盘**
-   - 浏览器登录 [pan.quark.cn](https://pan.quark.cn/)，按 `F12` 打开网络面板，复制任意请求头里的完整 `Cookie`，粘贴到后台设置并点击 **「检测 Cookie 与容量」**。
-   - 按习惯设置电视剧 / 电影 / 动漫 / 综艺默认根目录（如 `/电视剧`、`/电影`）。
-3. **配置 PanSou**
-   - 填写你的 PanSou 地址（如 `http://192.168.1.10:8888`）及 Token（如有），点击 **「测试连通性」**。
-4. **配置 SmartStrm（可选）**
-   - 若使用 SmartStrm 做夸克 302 播放，开启联动并填入 Webhook 地址（`http://<SmartStrm_IP>:8024/webhook/<Token>`）与对应任务名，点击 **「测试 Webhook」**。
-5. **配置入库通知 & TMDB（可选）**
-   - 按需开启 Telegram / 企业微信 / Bark / 自定义 Webhook，点 **「发送测试通知」** 验证；
-   - 如需开启 TMDB 榜单与高清横幅，填入免费的 TMDB API Key（国内网络环境可在设置或容器环境变量中配置代理）。
+1. **登录与改密**：首次启动默认账号 `admin` / 密码 `admin123`（可通过 `ADMIN_USER` / `ADMIN_PASS` 环境变量自定义），登录后请立即在 **「设置 → 6. 登录账号密码设置」** 修改密码。
+2. **设置 → 1. 存储账号**：填入唯一主夸克账号 Cookie，点击 **「检测 Cookie 与容量」**，配置默认分类目录。
+3. **设置 → 3. PanSou 搜索服务**：填入 PanSou API 地址并测试连通性。
+4. **播放 → 302 播放策略**：开启内置 302 播放网关，填写 Emby 真实后端地址（如 `http://192.168.1.10:8096`）和写入 STRM 的播放入口（如 `http://192.168.1.10:8099`），选择播放模式（推荐 `智能回落`）。
+5. **播放 → 存储管理**：主账号可自定义重命名并补充移动端参数；如需多个夸克账号，点 **「+ 添加夸克账号」**（参数获取见 [docs/quark-mobile-capture.md](docs/quark-mobile-capture.md)）。
+6. **播放 → 任务管理**：点击 **「+ 添加任务」**，选择账号和网盘目录、设置每日定时时间与 STRM 输出相对目录，保存后即同步生成 `.strm`。
+7. **设置 → 2. STRM 自动生成与 Emby 刷新联动**：核对三段路径映射，填入 Emby 容器内 STRM 根路径和 Emby 控制台创建的专用 API Key，勾选自动扫描，点击 **「检测 API Key 与路径匹配」**。
+8. **Emby 客户端**：将 Emby 客户端服务器地址指向 **`http://<设备IP>:8099`**（而非真实 `8096`），即可获得 302 跳转、策略控制和实时 `[q302]` 日志统计。
 
 ---
 
@@ -285,22 +212,34 @@ npm run dev
 
 | 变量名 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `DATA_DIR` | `./data` | SQLite 数据库与升级备份存放目录 |
-| `ADMIN_USER` | `admin` | 首次初始化数据库时的管理员用户名 |
-| `ADMIN_PASS` | `admin123` | 首次初始化数据库时的管理员密码 |
+| `DATA_DIR` | `./data` | SQLite 数据库、`quark302` 索引与签名密钥目录 |
+| `Q302_BIND` | `127.0.0.1` | 302 代理监听地址（Docker Compose 默认设为 `0.0.0.0`） |
+| `Q302_STRM_DIR` | `<DATA_DIR>/strm` | 云幕容器内 STRM 实际输出目录 |
+| `STRM_HOST_DIR` | `./strm` | 宿主机共享 STRM 目录（供设置页三段路径映射展示与 Compose 挂载） |
+| `CINEFLOW_EMBY_PORT` | `8099` | Emby 302 代理宿主机端口（Compose） |
+| `CINEFLOW_FNTV_PORT` | `8100` | 飞牛影视试验代理宿主机端口（Compose） |
+| `ADMIN_USER` / `ADMIN_PASS` | `admin` / `admin123` | 首次初始化管理员账号密码 |
 | `HTTP_PROXY` / `HTTPS_PROXY` | 空 | 可选代理（用于 Telegram 通知、TMDB、烂番茄、IMDb） |
 | `NO_PROXY` | 空 | 建议将内网 IP、夸克、豆瓣域名加入直连名单 |
 
 ---
 
+## 本地测试
+
+```bash
+PYTHONPATH=backend python -m unittest discover -s backend/tests -v
+cd frontend && npm ci && npm run build
+```
+
 ## 技术栈
 
-- **后端**：Python 3.11 · FastAPI · SQLite · APScheduler · HTTPX
+- **后端**：Python 3.11 · FastAPI · aiohttp · SQLite · APScheduler · HTTPX
 - **前端**：Vue 3 · Vite · TailwindCSS · Lucide Icons
 
-## 免责声明
+## 安全与免责声明
 
-本项目仅供个人学习、影视元数据整理与家庭媒体库自动化管理研究使用。请严格遵守当地法律法规与各云盘服务商的使用条款，切勿用于任何违法或侵权用途。
+- 切勿公开暴露管理后台或将 `.env`、`.env.tv`、Cookie、移动端参数、Emby API Key、数据库与签名密钥提交到 GitHub。
+- 本项目仅供个人学习、影视元数据整理与家庭媒体库自动化管理研究使用，请严格遵守当地法律法规及云盘服务商条款。
 
 ## License
 

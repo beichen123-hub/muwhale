@@ -1,0 +1,19 @@
+# Optional QR playback service. Start with the base compose as described in docs/quark-tv.md.
+# This service intentionally has no published host ports.
+services:
+  cineflow:
+    depends_on:
+      - quark-tv
+    environment:
+      - Q302_TV_URL=http://quark-tv:5244
+      - Q302_TV_PASSWORD=${CINEFLOW_TV_PASSWORD:?run scripts/start_tv.py to generate a private password}
+  quark-tv:
+    image: openlistteam/openlist:v4.2.10
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+      - OPENLIST_ADMIN_PASSWORD=${CINEFLOW_TV_PASSWORD:?run scripts/start_tv.py to generate a private password}
+    volumes:
+      - cineflow-tv-data:/opt/openlist/data
+volumes:
+  cineflow-tv-data:

@@ -1,10 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from app.models import AppSettings, PanSouSettings, QuarkSettings, TestNotifyRequest, TestSmartStrmRequest
 from app.services.notify_service import send_notification
 from app.services.pansou_service import test_pansou_connection
 from app.services.quark_service import QuarkClient
 from app.services.settings_service import get_settings, save_settings
 from app.services.smartstrm_service import trigger_smartstrm
+from app.quark302.runtime import runtime
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -16,7 +17,12 @@ async def read_settings():
 
 @router.put("")
 async def update_settings(payload: AppSettings):
+    cookie_changed = payload.quark.cookie != get_settings().quark.cookie
+    if cookie_changed and runtime.lib and runtime.lib.job["busy"]:
+        raise HTTPException(409, "媒体库同步中，请稍后更换夸克账号")
     saved = save_settings(payload)
+    if cookie_changed and runtime.lib:
+        runtime.lib.refresh(saved.quark.cookie)
     return {"ok": True, "settings": saved.model_dump()}
 
 
@@ -46,6 +52,6 @@ async def test_notify(req: TestNotifyRequest):
     return await send_notification(
         cfg,
         title="云幕 · CineFlow 测试通知",
-        content="消息通知配置正常！后续追剧自动入库与 SmartStrm 联动状态将通过此渠道推送。",
+        content="消息通知配置正常！后续追剧自动入库与 STRM 同步状态将通过此渠道推送。",
         force=True,
     )

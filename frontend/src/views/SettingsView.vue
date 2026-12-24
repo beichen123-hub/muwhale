@@ -1,9 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Save, Cloud, Search, Tv, Bell, Film, CheckCircle2, Loader2, ShieldCheck } from 'lucide-vue-next'
 import { api, setToken } from '../api/client'
+import StrmEmbySettings from '../components/StrmEmbySettings.vue'
 
-const emit = defineEmits(['toast'])
+const emit = defineEmits(['toast', 'playback'])
 
 const settings = ref({
   quark: {
@@ -58,12 +59,17 @@ const settings = ref({
 const saving = ref(false)
 const testing = ref('')
 const quarkStatus = ref(null)
+const integrationRefreshKey = ref(0)
 const authForm = ref({
   current_password: '',
   new_username: '',
   new_password: '',
 })
 const changingPwd = ref(false)
+
+const defaultDirs = computed(() =>
+  [...new Set([settings.value.quark.tv_dir, settings.value.quark.movie_dir, settings.value.quark.anime_dir, settings.value.quark.variety_dir].filter(Boolean))]
+)
 
 async function updatePassword() {
   if (!authForm.value.current_password) {
@@ -96,7 +102,8 @@ async function save() {
   saving.value = true
   try {
     await api.saveSettings(settings.value)
-    emit('toast', { type: 'success', text: '全部后台配置已保存' })
+    integrationRefreshKey.value++
+    emit('toast', { type: 'success', text: '基础设置已保存' })
   } catch (e) {
     emit('toast', { type: 'error', text: `保存失败: ${e.message}` })
   } finally {
@@ -154,10 +161,12 @@ onMounted(load)
 
 <template>
   <div class="max-w-4xl mx-auto space-y-6 pb-10">
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
-        <h2 class="text-lg font-semibold text-white">系统后台配置</h2>
-        <p class="text-xs text-slate-400 mt-0.5">一站式管理夸克网盘、PanSou、SmartStrm 302 联动、TMDB 与消息通知</p>
+        <h2 class="text-lg font-semibold text-white">系统设置</h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          管理唯一存储账号、自动生成 STRM 与 Emby 刷新联动，以及搜索/通知/安全配置。302 转码播放请前往「播放」。
+        </p>
       </div>
       <button
         @click="save"
@@ -166,16 +175,16 @@ onMounted(load)
       >
         <Loader2 v-if="saving" class="w-4 h-4 animate-spin" />
         <Save v-else class="w-4 h-4" />
-        保存配置
+        保存基础设置
       </button>
     </div>
 
-    <!-- 1. Quark Settings -->
+    <!-- 1. Storage Account -->
     <section class="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-2">
           <Cloud class="w-5 h-5 text-cyan-400" />
-          <h3 class="text-sm font-semibold text-white">夸克网盘配置</h3>
+          <h3 class="text-sm font-semibold text-white">1. 存储账号（唯一转存账号）</h3>
         </div>
         <button
           @click="testQuark"
@@ -197,6 +206,9 @@ onMounted(load)
         </span>
       </div>
 
+      <p class="text-xs text-slate-400">
+        仅配置一个主夸克账号：所有搜索转存与自动追更均写入此账号的默认目录。更换 Cookie 后，请在下方「STRM 自动生成与 Emby 刷新」重新确认绑定的播放账号。
+      </p>
       <div>
         <label class="block text-xs text-slate-400 mb-1">夸克 Cookie（从 pan.quark.cn 浏览器 F12 请求头复制）</label>
         <textarea
@@ -239,12 +251,86 @@ onMounted(load)
       </div>
     </section>
 
-    <!-- 2. PanSou Settings -->
+    <!-- 2. STRM Auto-Generation & Emby Refresh -->
+    <div class="space-y-4">
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-sm font-semibold text-white">2. STRM 自动生成与 Emby 刷新联动</h3>
+        <span class="text-[11px] text-slate-400">独立保存，互不影响</span>
+      </div>
+      <StrmEmbySettings
+        :refresh-key="integrationRefreshKey"
+        :directories="defaultDirs"
+        @toast="emit('toast', $event)"
+        @playback="emit('playback')"
+      />
+
+      <!-- Optional External SmartStrm Fallback -->
+      <details class="rounded-2xl bg-surface border border-white/10 p-4">
+        <summary class="text-xs font-medium text-slate-300 cursor-pointer flex items-center gap-2">
+          <Tv class="w-4 h-4 text-emerald-400" />
+          可选备用：SmartStrm 外部 Webhook（仅在未启用内置 Quark302 时生效）
+        </summary>
+        <div class="space-y-3 mt-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" v-model="settings.smartstrm.enabled" class="rounded bg-canvas border-slate-600 text-emerald-500" />
+              启用 SmartStrm 外部联动
+            </label>
+            <button
+              @click="testSmartStrm"
+              :disabled="testing === 'smartstrm'"
+              class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-slate-200 transition"
+            >
+              {{ testing === 'smartstrm' ? '触发中...' : '测试 Webhook' }}
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs text-slate-400 mb-1">SmartStrm Webhook 地址</label>
+              <input
+                v-model="settings.smartstrm.webhook_url"
+                placeholder="http://192.168.1.10:8024/webhook/你的Token"
+                class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">路径前缀映射（可选）</label>
+              <input
+                v-model="settings.smartstrm.path_prefix"
+                placeholder="如 /quark，直连留空"
+                class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-sm text-white"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">电视剧任务名</label>
+              <input v-model="settings.smartstrm.tv_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">电影任务名</label>
+              <input v-model="settings.smartstrm.movie_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">动漫任务名</label>
+              <input v-model="settings.smartstrm.anime_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">综艺任务名</label>
+              <input v-model="settings.smartstrm.variety_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">修改此处后请点击页面右上角「保存基础设置」生效。</p>
+        </div>
+      </details>
+    </div>
+
+    <!-- 3. PanSou Settings -->
     <section class="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <Search class="w-5 h-5 text-cyan-400" />
-          <h3 class="text-sm font-semibold text-white">PanSou 搜索服务</h3>
+          <h3 class="text-sm font-semibold text-white">3. PanSou 搜索服务</h3>
         </div>
         <button
           @click="testPansou"
@@ -275,73 +361,12 @@ onMounted(load)
       </div>
     </section>
 
-    <!-- 3. SmartStrm Settings -->
-    <section class="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <Tv class="w-5 h-5 text-emerald-400" />
-          <h3 class="text-sm font-semibold text-white">SmartStrm 联动（夸克 302 播放）</h3>
-        </div>
-        <div class="flex items-center gap-3">
-          <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-            <input type="checkbox" v-model="settings.smartstrm.enabled" class="rounded bg-canvas border-slate-600 text-emerald-500" />
-            启用联动
-          </label>
-          <button
-            @click="testSmartStrm"
-            :disabled="testing === 'smartstrm'"
-            class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-slate-200 transition"
-          >
-            {{ testing === 'smartstrm' ? '触发中...' : '测试 Webhook' }}
-          </button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="sm:col-span-2">
-          <label class="block text-xs text-slate-400 mb-1">SmartStrm Webhook 地址</label>
-          <input
-            v-model="settings.smartstrm.webhook_url"
-            placeholder="http://192.168.1.10:8024/webhook/你的Token"
-            class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-sm text-white"
-          />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">路径前缀映射（可选）</label>
-          <input
-            v-model="settings.smartstrm.path_prefix"
-            placeholder="如 /quark，直连留空"
-            class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-sm text-white"
-          />
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">电视剧任务名</label>
-          <input v-model="settings.smartstrm.tv_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">电影任务名</label>
-          <input v-model="settings.smartstrm.movie_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">动漫任务名</label>
-          <input v-model="settings.smartstrm.anime_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">综艺任务名</label>
-          <input v-model="settings.smartstrm.variety_task" class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-xs text-white" />
-        </div>
-      </div>
-    </section>
-
     <!-- 4. Notifications -->
     <section class="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <Bell class="w-5 h-5 text-amber-400" />
-          <h3 class="text-sm font-semibold text-white">消息通知推送</h3>
+          <h3 class="text-sm font-semibold text-white">4. 消息通知推送</h3>
         </div>
         <div class="flex items-center gap-3">
           <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
@@ -369,7 +394,6 @@ onMounted(load)
         </label>
       </div>
 
-      <!-- Telegram -->
       <div class="rounded-xl bg-canvas/60 border border-white/5 p-3.5 space-y-2.5">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
           <input type="checkbox" v-model="settings.notify.telegram_enabled" class="rounded bg-canvas border-slate-600" />
@@ -382,7 +406,6 @@ onMounted(load)
         </div>
       </div>
 
-      <!-- WeCom -->
       <div class="rounded-xl bg-canvas/60 border border-white/5 p-3.5 space-y-2.5">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
           <input type="checkbox" v-model="settings.notify.wecom_enabled" class="rounded bg-canvas border-slate-600" />
@@ -396,7 +419,6 @@ onMounted(load)
         />
       </div>
 
-      <!-- Bark -->
       <div class="rounded-xl bg-canvas/60 border border-white/5 p-3.5 space-y-2.5">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
           <input type="checkbox" v-model="settings.notify.bark_enabled" class="rounded bg-canvas border-slate-600" />
@@ -410,7 +432,6 @@ onMounted(load)
         />
       </div>
 
-      <!-- Custom Webhook -->
       <div class="rounded-xl bg-canvas/60 border border-white/5 p-3.5 space-y-2.5">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
           <input type="checkbox" v-model="settings.notify.webhook_enabled" class="rounded bg-canvas border-slate-600" />
@@ -429,7 +450,7 @@ onMounted(load)
     <section class="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
       <div class="flex items-center gap-2">
         <Film class="w-5 h-5 text-violet-400" />
-        <h3 class="text-sm font-semibold text-white">TMDB & 国外评分（IMDb / 烂番茄）</h3>
+        <h3 class="text-sm font-semibold text-white">5. TMDB & 国外评分（IMDb / 烂番茄）</h3>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
@@ -452,7 +473,7 @@ onMounted(load)
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <ShieldCheck class="w-5 h-5 text-emerald-400" />
-          <h3 class="text-sm font-semibold text-white">登录账号密码设置</h3>
+          <h3 class="text-sm font-semibold text-white">6. 登录账号密码设置</h3>
         </div>
         <button
           @click="updatePassword"

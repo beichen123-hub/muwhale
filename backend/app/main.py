@@ -6,7 +6,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
-from app.routers import auth, discover, pansou, quark, settings, subscriptions
+from app.routers import auth, discover, pansou, quark, quark302, settings, subscriptions
+from app.quark302.runtime import runtime
 from app.services.auth_service import get_auth_config, require_auth
 from app.services.scheduler_service import scheduler, sync_subscription_jobs
 
@@ -15,15 +16,18 @@ from app.services.scheduler_service import scheduler, sync_subscription_jobs
 async def lifespan(app: FastAPI):
     init_db()
     get_auth_config()
-    if not scheduler.running:
-        scheduler.start()
-    sync_subscription_jobs()
-    yield
-    if scheduler.running:
-        scheduler.shutdown(wait=False)
+    async with runtime.lifespan():
+        if not scheduler.running:
+            scheduler.start()
+        try:
+            sync_subscription_jobs()
+            yield
+        finally:
+            if scheduler.running:
+                scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="云幕 CineFlow", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title="云幕 CineFlow", version="1.3.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -38,12 +42,13 @@ app.include_router(discover.router)
 app.include_router(pansou.router, dependencies=[Depends(require_auth)])
 app.include_router(subscriptions.router, dependencies=[Depends(require_auth)])
 app.include_router(quark.router, dependencies=[Depends(require_auth)])
+app.include_router(quark302.router, dependencies=[Depends(require_auth)])
 app.include_router(settings.router, dependencies=[Depends(require_auth)])
 
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "app": "云幕 CineFlow", "version": "1.2.0"}
+    return {"status": "ok", "app": "云幕 CineFlow", "version": app.version}
 
 
 # Serve built Vue frontend if present
@@ -57,7 +62,7 @@ if STATIC_DIR.exists():
     async def serve_spa(full_path: str):
         if full_path.startswith("api/"):
             return {"detail": "Not Found"}
-        target = STATIC_DIR / full_path
-        if target.is_file():
+        target = (STATIC_DIR / full_path).resolve()
+        if target.is_relative_to(STATIC_DIR.resolve()) and target.is_file():
             return FileResponse(str(target))
         return FileResponse(str(STATIC_DIR / "index.html"))
