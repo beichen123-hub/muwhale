@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Cloud, Plus, Pencil, RefreshCw, Trash2, CheckCircle2, Upload, KeyRound, Settings } from 'lucide-vue-next'
 import { api } from '../api/client'
 
-const emit = defineEmits(['toast', 'settings'])
+const emit = defineEmits(['toast', 'settings', 'guide'])
 const stores = ref([])
 const info = ref(null)
 const busy = ref(false)
@@ -264,7 +264,10 @@ onBeforeUnmount(() => clearInterval(timer))
           使用 Cookie + 移动端参数直连，不受 TV 设备数量限制，支持原画回落。配置完成后到左侧「任务管理」添加同步任务。
         </p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex gap-2 flex-wrap">
+        <button type="button" class="action" @click="emit('guide')">
+          抓包指南
+        </button>
         <button type="button" class="action" @click="run(refresh)" :disabled="busy">
           <RefreshCw class="w-3.5 h-3.5" />刷新
         </button>
@@ -336,15 +339,16 @@ onBeforeUnmount(() => clearInterval(timer))
         </span>
       </label>
 
-      <details class="rounded-lg bg-surface/60 border border-white/10 px-3 py-2 text-[11px] text-slate-300">
-        <summary class="cursor-pointer text-cyan-300">如何获取移动端参数？（免 Root 安卓真机）</summary>
-        <ul class="mt-2 space-y-1 text-slate-400 list-disc pl-4 leading-relaxed">
-          <li><b class="text-slate-200">零抓包先用</b>：不填也能在「智能回落」下直接播放原画（适合局域网）。</li>
-          <li><b class="text-slate-200">有 iPhone / iPad</b>：装 ProxyPin / Stream，开系统证书信任后搜 <code>drive-m.quark.cn</code>，夸克 App 播个视频复制完整 URL。</li>
-          <li><b class="text-slate-200">只有安卓</b>：不折腾主力机，用电脑 <b>MuMu / 雷电模拟器</b> 勾选开启 Root，装 ProxyPin / Reqable 一键安装系统证书即可抓到。</li>
-          <li><b class="text-slate-200">已有 Quark302</b>：直接点右上角「从 Quark302 JSON 导入」。详细说明见 <code>docs/quark-mobile-capture.md</code>。</li>
-        </ul>
-      </details>
+      <div class="flex items-center justify-between gap-2 flex-wrap rounded-lg bg-surface/60 border border-white/10 px-3 py-2 text-xs">
+        <span class="text-slate-300">不知道怎么获取移动端参数？不 Root 主力手机也能搞定（支持 iOS / 电脑模拟器 / 零抓包原画）。</span>
+        <button
+          type="button"
+          class="text-cyan-300 hover:text-cyan-200 font-medium underline shrink-0"
+          @click="emit('guide')"
+        >
+          查看抓包指南 →
+        </button>
+      </div>
 
       <label v-if="formMode.kind === 'edit' && formMode.has_mobile" class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
         <input type="checkbox" v-model="formMode.clear_mobile" class="accent-cyan-400" />清除已保存的移动端参数

@@ -117,7 +117,8 @@ onBeforeUnmount(() => clearInterval(timer))
     <div class="flex items-center justify-between gap-2 flex-wrap">
       <div class="flex items-center gap-2">
         <FolderSync class="w-5 h-5 text-cyan-400" />
-        <h3 class="text-sm font-semibold text-white">STRM 自动生成与 Emby 刷新联动</h3>
+        <h3 class="text-sm font-semibold text-white">2. STRM 自动生成与 Emby 刷新联动</h3>
+        <span class="text-[11px] text-slate-400">（独立保存）</span>
       </div>
       <div class="flex items-center gap-2">
         <button type="button" class="action" @click="emit('playback')">

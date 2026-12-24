@@ -34,7 +34,19 @@
 ### 剧集详情页（豆瓣 + 烂番茄 + IMDb + TMDB 四方评分）
 ![剧集详情与评分](docs/screenshots/detail.png)
 
-### 一站式后台设置（唯一主存储 / 路径映射与 Emby 刷新 / PanSou / 通知）
+### 内置 302 播放中心 — 任务管理（SmartStrm 风格工作台）
+![302 播放中心任务管理](docs/screenshots/playback-tasks.png)
+
+### 多账号夸克存储管理（Cookie + 移动端参数 + 实时检测）
+![多账号存储管理](docs/screenshots/playback-accounts.png)
+
+### 302 播放策略与客户端分流规则
+![302 播放策略](docs/screenshots/playback-policy.png)
+
+### 内置「夸克移动端参数获取指南」独立页面（一键跳转 & 复制过滤域名）
+![移动端参数获取指南](docs/screenshots/mobile-guide.png)
+
+### 一站式后台设置（唯一主存储 / 三段路径映射 / Emby 自动刷新）
 ![后台设置](docs/screenshots/settings.png)
 
 ### 手机端深度适配（3 列海报墙 + 悬浮玻璃底栏 + 底部抽屉弹窗）

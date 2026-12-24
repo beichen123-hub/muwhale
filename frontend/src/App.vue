@@ -9,6 +9,7 @@ import SubscriptionsView from './views/SubscriptionsView.vue'
 import LogsView from './views/LogsView.vue'
 import SettingsView from './views/SettingsView.vue'
 import PlaybackView from './views/PlaybackView.vue'
+import MobileGuideView from './views/MobileGuideView.vue'
 import MediaDetailModal from './components/MediaDetailModal.vue'
 import DownloadModal from './components/DownloadModal.vue'
 import SubscribeModal from './components/SubscribeModal.vue'
@@ -18,7 +19,7 @@ const authenticated = ref(false)
 const currentUser = ref('')
 const isDefaultPassword = ref(false)
 
-const activeTab = ref(location.hash === '#playback' ? 'playback' : 'discover')
+const activeTab = ref(location.hash === '#playback' ? 'playback' : location.hash === '#guide' ? 'guide' : 'discover')
 const subsList = ref([])
 
 function isItemSubscribed(item) {
@@ -207,7 +208,8 @@ onUnmounted(() => {
         @changed="subsList = $event"
       />
       <LogsView v-else-if="activeTab === 'logs'" />
-      <PlaybackView v-else-if="activeTab === 'playback'" @toast="pushToast" @settings="activeTab = 'settings'" />
+      <PlaybackView v-else-if="activeTab === 'playback'" @toast="pushToast" @settings="activeTab = 'settings'" @guide="activeTab = 'guide'" />
+      <MobileGuideView v-else-if="activeTab === 'guide'" @back="activeTab = 'playback'" @toast="pushToast" />
       <SettingsView v-else-if="activeTab === 'settings'" @toast="pushToast" @playback="activeTab = 'playback'" />
     </main>
 

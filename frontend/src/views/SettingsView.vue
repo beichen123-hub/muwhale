@@ -253,10 +253,6 @@ onMounted(load)
 
     <!-- 2. STRM Auto-Generation & Emby Refresh -->
     <div class="space-y-4">
-      <div class="flex items-center justify-between px-1">
-        <h3 class="text-sm font-semibold text-white">2. STRM 自动生成与 Emby 刷新联动</h3>
-        <span class="text-[11px] text-slate-400">独立保存，互不影响</span>
-      </div>
       <StrmEmbySettings
         :refresh-key="integrationRefreshKey"
         :directories="defaultDirs"

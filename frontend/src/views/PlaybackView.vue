@@ -23,7 +23,7 @@ import { api } from '../api/client'
 import StrmTaskManager from '../components/StrmTaskManager.vue'
 import PlaybackAccounts from '../components/PlaybackAccounts.vue'
 
-const emit = defineEmits(['toast', 'settings'])
+const emit = defineEmits(['toast', 'settings', 'guide'])
 
 const navSection = ref('tasks')
 const navItems = [
@@ -328,10 +328,10 @@ onBeforeUnmount(() => {
             <button
               type="button"
               @click="emit('settings')"
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] text-slate-400 hover:text-cyan-200 hover:bg-white/5 transition"
+              class="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] text-slate-400 hover:text-cyan-200 hover:bg-white/5 transition whitespace-nowrap"
             >
               <Settings class="w-3.5 h-3.5 shrink-0" />
-              <span class="text-left leading-tight">主存储与 Emby 刷新在「设置」</span>
+              <span>主存储与刷新 → 设置</span>
             </button>
           </div>
         </div>
@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
 
         <!-- 2. Storage / Playback Accounts (TV QR Auth) -->
         <div v-show="navSection === 'accounts'">
-          <PlaybackAccounts @toast="emit('toast', $event)" @settings="emit('settings')" />
+          <PlaybackAccounts @toast="emit('toast', $event)" @settings="emit('settings')" @guide="emit('guide')" />
         </div>
 
         <!-- 3. Storage Browse (Indexed Files + Remote Cloud Folders) -->
@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
           <section class="panel space-y-4">
             <div class="grid sm:grid-cols-1 gap-3">
               <label
-                class="rounded-xl border p-3.5 flex items-center justify-between gap-3 cursor-pointer transition"
+                class="toggle-card rounded-xl border p-3.5 cursor-pointer transition"
                 :class="cfg.enabled ? 'bg-cyan-500/10 border-cyan-400/40' : 'bg-canvas/60 border-white/10'"
               >
                 <span>
@@ -669,6 +669,9 @@ onBeforeUnmount(() => {
                   <label class="btn cursor-pointer">
                     从 Quark302 导入<input type="file" class="hidden" accept=".json" @change="importMobile" />
                   </label>
+                  <button type="button" class="btn text-cyan-300 border-cyan-400/30" @click="emit('guide')">
+                    查看抓包指南 →
+                  </button>
                   <span class="hint">{{ cfg.mobile ? '移动端参数待保存' : '仅读取单账号 settings.json 中的移动端 URL' }}</span>
                 </div>
                 <label v-if="state.config.has_mobile" class="check cursor-pointer">
@@ -759,6 +762,7 @@ h3 svg { @apply w-4 h-4 text-cyan-300; }
 .hint { @apply text-xs text-slate-400 leading-relaxed; }
 label { @apply grid min-w-0 gap-1.5 text-xs text-slate-300; }
 .check { @apply flex items-center gap-2; }
+.toggle-card { @apply flex items-center justify-between gap-3; }
 .play input:not([type='checkbox']), select { @apply bg-canvas border border-white/10 rounded-lg px-3 py-2 text-xs text-white w-full min-w-0 outline-none focus:border-cyan-400/60; }
 input[type='checkbox'] { @apply accent-cyan-400 w-4 h-4 shrink-0; }
 .btn { @apply inline-flex items-center justify-center gap-1.5 bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 disabled:opacity-40 px-3 py-2 rounded-lg text-xs whitespace-nowrap transition; }
