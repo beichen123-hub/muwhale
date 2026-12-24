@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { Sparkles, Lock, User, Loader2, ArrowRight } from 'lucide-vue-next'
+import { Lock, User, Loader2, ArrowRight } from 'lucide-vue-next'
 import { api, setToken } from '../api/client'
 
 const emit = defineEmits(['logged-in'])
@@ -42,11 +42,11 @@ async function handleLogin() {
       class="relative w-full max-w-sm rounded-3xl bg-surface/75 backdrop-blur-2xl border border-white/10 p-7 sm:p-8 shadow-2xl shadow-black/60 space-y-7"
     >
       <div class="text-center space-y-2.5">
-        <div
-          class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center text-white shadow-xl shadow-indigo-500/30 ring-1 ring-white/20"
-        >
-          <Sparkles class="w-7 h-7" />
-        </div>
+        <img
+          src="/logo.png"
+          alt="幕鲸 MuWhale"
+          class="w-20 h-20 mx-auto object-contain drop-shadow-[0_10px_24px_rgba(99,102,241,0.45)]"
+        />
         <div>
           <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-indigo-100 to-cyan-200 bg-clip-text text-transparent">
             幕鲸 · MuWhale

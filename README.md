@@ -1,8 +1,14 @@
-# 幕鲸 · MuWhale
+<p align="center">
+  <img src="docs/logo.png" alt="幕鲸 MuWhale" width="112" />
+</p>
 
-> **让每一部好片，游进你的私人影院。**  
-> 开源轻量级网盘影院海报墙、自动追剧与内置 302 播放中心（原名「云幕 CineFlow」，完全兼容旧版数据与 STRM 文件）。  
-> 一站式完成 **网盘资源检索（PanSou）→ 自动转存与追剧 → 多账号 STRM 定时同步 → 内置 302 直连 / 原画中转 → Emby 自动刷新刮削 → 实时入库通知**。
+<h1 align="center">幕鲸 · MuWhale</h1>
+
+<p align="center">
+  <strong>让每一部好片，游进你的私人影院。</strong><br />
+  开源轻量级网盘影院海报墙、自动追剧与内置 302 播放中心（原名「云幕 CineFlow」，完全兼容旧版数据与 STRM 文件）。<br />
+  一站式完成 <strong>网盘资源检索（PanSou）→ 自动转存与追剧 → 多账号 STRM 定时同步 → 内置 302 直连 / 原画中转 → Emby 自动刷新刮削 → 实时入库通知</strong>。
+</p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-cyan.svg)](LICENSE)
 [![Quark Drive](https://img.shields.io/badge/%E5%A4%B8%E5%85%8B%E7%BD%91%E7%9B%98-%E6%B5%B7%E6%8A%A5%E5%A2%99%20%2B%20302-4f46e5.svg)](#核心特性)
@@ -10,6 +16,10 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-emerald.svg)](https://vuejs.org/)
 
 ---
+
+## v2.2.1 上线全新「幕鲸 MuWhale」品牌 Logo
+
+正式启用青 → 靛蓝 → 紫罗兰配色的「叠卡 M + 播放键」透明底品牌 Logo，同步更新浏览器 Favicon、登录页、顶部导航栏与 README 封面。详见 [v2.2.1 更新说明](docs/release-v2.2.1.md)。
 
 ## v2.2.0 正式更名为「幕鲸 MuWhale」
 

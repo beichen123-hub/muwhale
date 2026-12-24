@@ -141,9 +141,11 @@ onUnmounted(() => {
     <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-canvas/75 backdrop-blur-2xl">
       <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 cursor-pointer group" @click="activeTab = 'discover'">
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 ring-1 ring-white/20 group-hover:scale-105 transition-transform">
-            <Sparkles class="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="幕鲸 MuWhale"
+            class="w-9 h-9 sm:w-10 sm:h-10 object-contain drop-shadow-[0_4px_14px_rgba(99,102,241,0.45)] group-hover:scale-105 transition-transform"
+          />
           <div>
             <div class="text-sm sm:text-base font-bold tracking-tight bg-gradient-to-r from-white via-indigo-100 to-cyan-200 bg-clip-text text-transparent leading-tight">
               幕鲸 <span class="font-medium text-xs text-slate-400">MuWhale</span>
