@@ -253,6 +253,17 @@ PYTHONPATH=backend python -m unittest discover -s backend/tests -v
 cd frontend && npm ci && npm run build
 ```
 
+## 开发者与致谢
+
+- **开发者**：Kris X
+
+### 参考与集成项目
+
+- **[Cp0204/SmartStrm](https://github.com/Cp0204/SmartStrm)** — 302 播放中心交互设计、STRM 定时任务工作流、Webhook 联动思路以及夸克移动端参数方案参考
+- **[fish2018/pansou](https://github.com/fish2018/pansou)** — 夸克网盘资源聚合检索 API 服务
+- **[OpenListTeam/OpenList](https://github.com/OpenListTeam/OpenList)** — 可选的夸克 TV 扫码授权隔离组件
+- **媒体服务与评分数据**：[Emby](https://emby.media/)、[TMDB](https://www.themoviedb.org/)、豆瓣、[OMDb](https://www.omdbapi.com/)（IMDb / 烂番茄评分）
+
 ## 技术栈
 
 - **后端**：Python 3.11 · FastAPI · aiohttp · SQLite · APScheduler · HTTPX
