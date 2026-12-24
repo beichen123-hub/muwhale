@@ -1,4 +1,5 @@
 <script setup>
+import { mobileUrl, singleAccount } from '../utils/mobileUrl'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Cloud, Plus, Pencil, RefreshCw, Trash2, CheckCircle2, Upload, KeyRound, Settings } from 'lucide-vue-next'
 import { api } from '../api/client'
@@ -93,16 +94,8 @@ async function importJson(event) {
   try {
     if (file.size > 1024 * 1024) throw Error()
     const data = JSON.parse(await file.text())
-    const account = data.accounts?.length === 1 ? data.accounts[0] : data
+    const account = singleAccount(data)
     if (account.mobile) {
-      const url = new URL(account.mobile)
-      if (
-        url.origin !== 'https://drive-m.quark.cn' ||
-        !url.pathname.startsWith('/1/clouddrive/') ||
-        !['kps', 'sign', 'vcode', 'ut'].every((k) => url.searchParams.get(k))
-      ) {
-        throw Error()
-      }
       formMode.value.mobile = account.mobile
       formMode.value.clear_mobile = false
     }
@@ -120,44 +113,29 @@ async function importJson(event) {
   }
 }
 
-function normalizeMobileInput(raw) {
-  let s = String(raw || '').trim()
-  if (!s) return ''
-  // Extract drive-m.quark.cn URL if user pasted a full cURL command or copied HTML-escaped query string.
-  const m = s.match(/https:\/\/drive-m\.quark\.cn\/1\/clouddrive\/[^\s"'\\]+/i)
-  if (m) s = m[0]
-  return s.replaceAll('&amp;', '&')
-}
-
 const mobileCheck = computed(() => {
   const raw = formMode.value?.mobile || ''
   if (!raw.trim() || formMode.value?.clear_mobile) return null
-  const normalized = normalizeMobileInput(raw)
   try {
-    const u = new URL(normalized)
-    if (u.origin !== 'https://drive-m.quark.cn' || !u.pathname.startsWith('/1/clouddrive/')) {
-      return { ok: false, text: '域名应为 https://drive-m.quark.cn/1/clouddrive/...' }
-    }
-    const missing = ['kps', 'sign', 'vcode', 'ut'].filter((k) => !u.searchParams.get(k))
-    if (missing.length) {
-      return { ok: false, text: `缺少必要参数：${missing.join('、')}` }
-    }
-    return { ok: true, text: '参数齐全（kps / sign / vcode / ut）', normalized }
-  } catch {
-    return { ok: false, text: '未识别到有效的 drive-m.quark.cn 完整 URL' }
+    const normalized = mobileUrl(raw)
+    return { ok: true, text: '格式正确，保存后将检测登录和取链状态', normalized }
+  } catch (e) {
+    return { ok: false, text: e.message }
   }
 })
 
 function saveCookieStore() {
   const f = formMode.value
-  const cleanedMobile = f.clear_mobile ? '' : normalizeMobileInput(f.mobile)
-  if (cleanedMobile && mobileCheck.value && !mobileCheck.value.ok) {
+  if (mobileCheck.value && !mobileCheck.value.ok) {
     toast(mobileCheck.value.text, 'error')
     return
   }
+  const cleanedMobile = mobileCheck.value?.normalized || ''
   run(async () => {
+    let aid = f.aid
     if (f.kind === 'add') {
-      await api.cookieStorageAdd({ name: f.name, cookie: f.cookie, mobile: cleanedMobile })
+      const added = await api.cookieStorageAdd({ name: f.name, cookie: f.cookie, mobile: cleanedMobile })
+      aid = added.aid
       toast('已添加夸克账号，可到「任务管理」创建同步任务')
     } else if (f.isPrimary) {
       await api.cookieStorageUpdate(f.aid, { name: f.name, mobile: cleanedMobile, clear_mobile: f.clear_mobile })
@@ -176,21 +154,26 @@ function saveCookieStore() {
     }
     formMode.value = null
     await refresh()
+    if (aid && (cleanedMobile || f.cookie)) await checkAccount(aid)
   })
 }
 
+async function checkAccount(aid) {
+  testStates.value[aid] = { ok: null, label: '正在检测…' }
+  try {
+    const r = await api.cookieStorageTest(aid)
+    const mobile = r.mobile_ok == null ? (r.has_mobile ? '待验证' : '未配置') : r.mobile_ok ? '取链正常' : '取链失败'
+    const label = `PC ${r.pc_ok ? '正常' : '异常'} · 移动端${mobile}`
+    testStates.value[aid] = { ok: r.ok ? r.mobile_ok : false, label, detail: r.message }
+    toast(r.message, r.ok ? 'success' : 'error')
+  } catch (e) {
+    testStates.value[aid] = { ok: false, label: '检测失败', detail: e.message }
+    throw e
+  }
+}
+
 function testCookie(s) {
-  run(async () => {
-    try {
-      const r = await api.cookieStorageTest(s.aid)
-      testStates.value[s.aid] = { ok: Boolean(r.ok), label: r.ok ? (r.has_mobile ? '有效 · 已配移动参数' : '有效 · 缺移动参数') : '失效' }
-      toast(r.message, r.ok ? 'success' : 'error')
-    } catch (e) {
-      const is401 = /401|失效|踢下线/.test(e.message || '')
-      testStates.value[s.aid] = { ok: false, label: is401 ? 'Cookie 已失效 (401)' : '检测失败' }
-      throw e
-    }
-  })
+  run(() => checkAccount(s.aid))
 }
 
 function delCookie(s) {
@@ -378,7 +361,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 class="text-[11px] px-2 py-0.5 rounded-full"
                 :class="
                   testStates[s.aid]
-                    ? testStates[s.aid].ok
+                    ? testStates[s.aid].ok == null ? 'bg-amber-500/15 text-amber-300' : testStates[s.aid].ok
                       ? 'bg-emerald-500/15 text-emerald-300'
                       : 'bg-rose-500/15 text-rose-300'
                     : s.state === 'ready'
@@ -396,6 +379,7 @@ onBeforeUnmount(() => clearInterval(timer))
               · Cookie {{ s.has_cookie ? '已配置' : '未配置' }}
               · 移动参数 {{ s.has_mobile ? '已配置' : '未配置' }}
             </p>
+            <p v-if="testStates[s.aid]?.detail" class="mt-1 text-xs break-words text-slate-300">{{ testStates[s.aid].detail }}</p>
           </div>
         </div>
         <div class="flex flex-wrap gap-2">

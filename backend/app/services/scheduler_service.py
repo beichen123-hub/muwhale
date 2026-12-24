@@ -6,7 +6,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from app.database import add_log, get_conn, now_str, parse_json_list
 from app.services.notify_service import send_notification
-from app.services.pansou_service import search_quark_resources
+from app.services.pansou_service import ranked_shares, search_quark_resources
 from app.services.quark_service import QuarkClient, extract_episode_number, parse_share_id
 from app.services.settings_service import get_settings
 from app.services.strm_service import after_transfer, legacy_result
@@ -126,23 +126,18 @@ async def run_subscription_check(sub_id: int) -> Dict[str, Any]:
                 refresh=True,
                 quality_prefer=sub.get("quality_prefer") or "4K,2160P,1080P",
             )
-            for res in results[:6]:
-                try:
-                    c_pwd_id, c_stoken, c_pdir, c_files, c_new_eps = await _pick_files_from_share(
-                        quark,
-                        res["url"],
-                        res.get("password", ""),
-                        saved_eps,
-                        sub["media_type"],
-                        settings.quark,
-                    )
-                    if c_files:
-                        pwd_id, stoken, pdir_fid, to_save, new_eps = c_pwd_id, c_stoken, c_pdir, c_files, c_new_eps
-                        chosen_share_url = res["url"]
-                        chosen_share_pwd = res.get("password", "")
-                        break
-                except Exception:
-                    continue
+            async def load(res):
+                return await _pick_files_from_share(
+                    quark, res["url"], res.get("password", ""), saved_eps,
+                    sub["media_type"], settings.quark,
+                )
+
+            preference = search_kw + " " + (sub.get("quality_prefer") or "")
+            async for res, picked in ranked_shares(results[:6], load, preference, []):
+                pwd_id, stoken, pdir_fid, to_save, new_eps = picked
+                chosen_share_url = res["url"]
+                chosen_share_pwd = res.get("password", "")
+                break
         except Exception as e:
             msg = f"PanSou 搜索失败: {e}"
             _update_sub_status(sub_id, msg)

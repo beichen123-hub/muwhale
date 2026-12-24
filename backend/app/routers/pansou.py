@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query
 from app.database import add_log
 from app.models import AutoBestSaveRequest, SaveTransferRequest, SharePreviewRequest
 from app.services.notify_service import send_notification
-from app.services.pansou_service import search_quark_resources
+from app.services.pansou_service import frame_hint, ranked_shares, search_quark_resources
 from app.services.quark_service import QuarkClient, extract_episode_number, parse_share_id
 from app.services.settings_service import build_default_save_dir, get_settings
 from app.services.strm_service import after_transfer, legacy_result
@@ -35,6 +35,8 @@ async def preview_share(req: SharePreviewRequest):
     try:
         quark = QuarkClient(settings.quark.cookie)
         data = await quark.preview_share(req.share_url, passcode=req.passcode, pdir_fid=req.pdir_fid)
+        for row in data.get("files", []):
+            row["frame_hint"] = frame_hint(row.get("file_name"))[0]
         return data
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -137,14 +139,16 @@ async def auto_best_save(req: AutoBestSaveRequest):
             raise RuntimeError("PanSou 未搜索到相关夸克资源")
 
         quark = QuarkClient(settings.quark.cookie)
-        last_err = ""
-        for item in items[:5]:
+        async def load(item):
+            pwd_id = parse_share_id(item["url"])
+            stoken, _ = await quark.get_stoken(pwd_id, item.get("password", ""))
+            parent, files = await quark.collect_save_candidates(pwd_id, stoken, settings.quark)
+            return pwd_id, stoken, parent, files
+
+        errors = []
+        async for item, result in ranked_shares(items[:5], load, req.title + " " + req.quality_prefer, errors):
             try:
-                pwd_id = parse_share_id(item["url"])
-                stoken, _ = await quark.get_stoken(pwd_id, item.get("password", ""))
-                pdir_fid, candidates = await quark.collect_save_candidates(pwd_id, stoken, settings.quark)
-                if not candidates:
-                    continue
+                pwd_id, stoken, pdir_fid, candidates = result
                 target_fid, normalized_dir = await quark.ensure_path(save_dir)
                 fid_list = [c["fid"] for c in candidates]
                 token_list = [c["share_fid_token"] for c in candidates]
@@ -184,8 +188,9 @@ async def auto_best_save(req: AutoBestSaveRequest):
                     "message": msg,
                 }
             except Exception as inner_e:
-                last_err = str(inner_e)
+                errors.append(str(inner_e))
                 continue
+        last_err = errors[-1] if errors else "未找到可转存视频或目录"
         raise RuntimeError(f"前 5 条夸克链接均无效或无法转存 ({last_err})")
     except Exception as e:
         add_log(title=req.title, action="auto_best_save", status="error", message=str(e), save_dir=save_dir)

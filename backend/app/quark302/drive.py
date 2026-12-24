@@ -1,8 +1,7 @@
 """Read-only adapter. Mobile credentials are sent only to the mobile API."""
 from dataclasses import dataclass
-import html
 import re
-from urllib.parse import parse_qsl, urlsplit, urljoin
+from urllib.parse import unquote, quote, urlsplit, urljoin
 
 from aiohttp import ClientTimeout
 from yarl import URL
@@ -18,21 +17,68 @@ class Problem(Exception):
     """Only static or validated messages may reach the console."""
 
 
-def mobile_params(raw):
-    u = urlsplit(html.unescape(raw))
+class LoginProblem(Problem):
+    """The requested endpoint rejected the supplied session."""
+
+
+def check_login(action, status, data):
+    code = str(data.get("code", "")) if isinstance(data, dict) else ""
+    if status != 401 and code != "31001" and str(data.get("status")) != "401":
+        return
+    detail = f"HTTP {status}" + (" / 31001" if code == "31001" else "")
+    if action == "mobile":
+        raise LoginProblem(f"移动端未登录或参数已失效（{detail}），请在同账号已登录的夸克 App 重新获取移动端请求 URL")
+    raise LoginProblem(f"电脑端登录未通过（{detail}），请检查 pan.quark.cn 的 Cookie")
+
+
+REQUIRED = ("kps", "sign", "vcode", "ut")
+
+
+def mobile_query(raw):
+    """Preserve the captured query. Form decoding treats literal '+' as a space."""
+    raw = raw.strip().replace("&amp;", "&")
+    if re.search(r"[\x00-\x20\\\x7f]", raw):
+        raise Problem("移动端 URL 包含空格或转义字符，请复制完整 URL")
+    u = urlsplit(raw)
     if (u.scheme != "https" or u.netloc != "drive-m.quark.cn"
             or not u.path.startswith("/1/clouddrive/") or u.fragment):
         raise Problem("请使用自己账号的 drive-m.quark.cn 完整请求 URL")
-    params = dict(parse_qsl(u.query, keep_blank_values=True))
-    if not all(params.get(k) for k in ("kps", "sign", "vcode", "ut")):
-        raise Problem("移动端 URL 缺少必要参数，请确认复制了完整链接")
-    for k in list(params):
-        if k.startswith(("_", "fetch_", "share_")) or k in (
+    parts = []
+    params = {}
+    for pair in u.query.split("&"):
+        if not pair:
+            continue
+        key, sep, value = pair.partition("=")
+        name = unquote(key)
+        if name.startswith(("_", "fetch_", "share_")) or name in (
             "fid", "fids", "pdir_fid", "resolutions", "supports"
         ):
-            params.pop(k)
-    params.setdefault("pr", "ucpro")
-    return params
+            continue
+        if name in REQUIRED and name in params:
+            raise Problem("移动端 URL 中存在重复的登录参数，请只复制一条完整请求")
+        if re.search(r"%(?![0-9a-fA-F]{2})", pair):
+            raise Problem("移动端 URL 的百分号编码不完整")
+        params[name] = unquote(value)
+        # Only escape literal pluses in opaque fields. Preserve existing %XX bytes.
+        if name in REQUIRED:
+            if re.search(r"[\s\x00-\x1f\x7f\ufffd]", params[name]):
+                raise Problem("移动端登录参数含空格或无效字符，请从原始请求复制完整 URL")
+            pair = key + sep + value.replace("+", "%2B")
+        parts.append(quote(pair, safe="!$'()*+,;=:@/?-%"))
+    if not all(params.get(k) for k in REQUIRED):
+        raise Problem("移动端 URL 缺少必要参数，请确认复制了完整链接")
+    if "pr" not in params:
+        parts.append("pr=ucpro")
+        params["pr"] = "ucpro"
+    return params, "&".join(parts)
+
+
+def mobile_params(raw):
+    return mobile_query(raw)[0]
+
+
+def mobile_url(raw):
+    return URL(MOBILE + "?" + mobile_query(raw)[1], encoded=True)
 
 
 def safe_cdn(raw):
@@ -88,7 +134,9 @@ def select_link(data, max_quality):
         except (Problem, ValueError):
             continue
         is_hls = "m3u8" in (url + str(info.get("format")) + str(row.get("format"))).lower()
-        choices.append((rank, Link(url, quality if rank >= 0 else "自动", is_hls)))
+        rate = str(info.get("bit_rate") or info.get("bitrate") or row.get("bitrate") or "")
+        bitrate = int(rate) if re.fullmatch(r"[0-9]{1,12}", rate) else 0
+        choices.append(((rank, bitrate), Link(url, quality if rank >= 0 else "自动", is_hls)))
     if not choices:
         raise Problem("没有符合画质或域名要求的播放地址")
     return max(choices, key=lambda pair: pair[0])[1]
@@ -108,8 +156,8 @@ class Quark:
         if action == "mobile":
             if not self.account["mobile"]:
                 raise Problem("未设置移动端 URL")
-            url = MOBILE
-            query = mobile_params(self.account["mobile"])
+            url = mobile_url(self.account["mobile"])
+            query = None
         else:
             url = DESKTOP + action
             query = {"pr": "ucpro", "fr": "pc", **params}
@@ -117,13 +165,20 @@ class Quark:
                                      headers=self.headers(download=(action == "download")), allow_redirects=False,
                                      timeout=ClientTimeout(total=14)) as resp:
             if resp.status == 401:
-                raise Problem("夸克 Cookie 已失效或被踢下线（HTTP 401），请重新登录 pan.quark.cn 获取新 Cookie")
+                try:
+                    error = await resp.json(content_type=None)
+                except (ValueError, LookupError):
+                    error = {}
+                check_login(action, 401, error)
             if resp.status != 200:
                 raise Problem(f"夸克接口返回 HTTP {resp.status}")
             for key in ("__puus", "__pus"):
                 if key in resp.cookies:
                     self.cookies[key] = resp.cookies[key].value
             result = await resp.json(content_type=None)
+        if not isinstance(result, dict):
+            raise Problem("夸克接口返回格式异常")
+        check_login(action, 200, result)
         if result.get("code", 0) != 0 or result.get("status", 200) != 200:
             if "plf_invalid" in str(result.get("message")):
                 raise Problem("夸克拒绝移动端参数 (plf_invalid)")
@@ -166,6 +221,7 @@ class Quark:
         return folder
 
     async def play(self, fid):
+        # Dolby Vision is advertised as a capability, separate from the resolution list.
         data = await self.request("mobile", {"fid": fid, "resolutions": ",".join(LEVELS[:-1]),
                                             "supports": "fmp4_av,m3u8,dolby_vision"})
         return select_link(data["data"], self.account["quality"])

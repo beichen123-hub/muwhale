@@ -64,7 +64,7 @@ class CookieStoreTests(unittest.TestCase):
     def test_cookie_storage_crud_browse_and_task(self):
         from app.quark302.drive import Link, Quark
 
-        mobile2 = "https://drive-m.quark.cn/1/clouddrive/file/sort?kps=p2&sign=s2&vcode=v2&ut=u2"
+        mobile2 = "https://drive-m.quark.cn/1/clouddrive/file/sort?kps=p2+a%2Bb%2Fc%3D&sign=s2&vcode=v2&ut=u2"
         # Create second Cookie + mobile account
         r = self.c.post(
             "/api/quark302/cookie-storages",
@@ -88,6 +88,22 @@ class CookieStoreTests(unittest.TestCase):
         # Update name without wiping cookie/mobile
         r = self.c.put(f"/api/quark302/cookie-storages/{aid}", headers=self.auth, json={"name": "夸克副"})
         self.assertEqual(r.status_code, 200, r.text)
+
+        from app.quark302.drive import mobile_url
+        from app.quark302.runtime import runtime
+
+        def query(account):
+            drive = self.c.portal.call(runtime.lib.storage_tasks.cookie_drive, account)
+            return mobile_url(drive.account["mobile"]).raw_query_string
+
+        before = query("cineflow")
+        self.assertIn("kps=p2%2Ba%2Bb%2Fc%3D&", query(aid))
+        for value, status in [(mobile2 + "&ut=oops", 400), (mobile2.replace("p2+", "p3+"), 200)]:
+            edit = self.c.put(f"/api/quark302/cookie-storages/{aid}", headers=self.auth, json={"mobile": value})
+            self.assertEqual(edit.status_code, status)
+            self.assertEqual(query("cineflow"), before)
+        self.assertIn("kps=p3%2Ba%2Bb%2Fc%3D&", query(aid))
+        self.assertNotIn("p3%", self.c.get("/api/quark302/status", headers=self.auth).text)
 
         async def mock_request(self_q, action, body=None, **params):
             return {
@@ -119,6 +135,19 @@ class CookieStoreTests(unittest.TestCase):
             self.assertEqual(r.status_code, 200, r.text)
             self.assertTrue(r.json()["has_mobile"])
 
+            self.assertIsNone(r.json()["mobile_ok"])
+            self.assertTrue(r.json()["pc_ok"])
+            from app.quark302.drive import LoginProblem
+            with patch.object(runtime.lib, "db") as db:
+                db.execute.return_value.fetchone.return_value = ("sample",)
+                Quark.play.side_effect = LoginProblem("移动端未登录（HTTP 401 / 31001）")
+                for account in (aid, "cineflow"):
+                    check = self.c.post(f"/api/quark302/cookie-storages/{account}/test", headers=self.auth).json()
+                    self.assertTrue(check["pc_ok"])
+                    self.assertFalse(check["mobile_ok"])
+                    self.assertFalse(check["ok"])
+                    self.assertIn("31001", check["message"])
+                    self.assertEqual(db.execute.call_args.args[1], (account,))
             # Create scheduled task for ck_* account
             r = self.c.post(
                 "/api/quark302/tasks",

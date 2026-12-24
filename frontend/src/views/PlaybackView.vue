@@ -1,4 +1,5 @@
 <script setup>
+import { mobileUrl, singleAccount } from '../utils/mobileUrl'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
   ListTodo,
@@ -73,7 +74,7 @@ const qualityOptions = [
   { value: 'low', label: '流畅' },
 ]
 
-const names = { redirect: '302 跳转', playlist: 'HLS 列表', proxy: '原画中转', error: '异常', sync: '同步' }
+const names = { redirect: '302 跳转', playlist: 'HLS 列表', proxy: '原画中转', compat: '兼容中转', error: '异常', sync: '同步' }
 
 const filteredEvents = computed(() => {
   const all = state.value?.events || []
@@ -150,15 +151,8 @@ async function importMobile(event) {
   try {
     if (file.size > 1024 * 1024) throw Error()
     const data = JSON.parse(await file.text())
-    const account = data.accounts?.length === 1 ? data.accounts[0] : data
-    const url = new URL(account.mobile)
-    if (
-      url.origin !== 'https://drive-m.quark.cn' ||
-      !url.pathname.startsWith('/1/clouddrive/') ||
-      !['kps', 'sign', 'vcode', 'ut'].every((k) => url.searchParams.get(k))
-    ) {
-      throw Error()
-    }
+    const account = singleAccount(data)
+    if (!account.mobile) throw Error()
     cfg.value.mobile = account.mobile
     clearing.value = false
     dirty.value = true
@@ -237,11 +231,15 @@ async function run(fn) {
 
 function save() {
   run(async () => {
-    await api.savePlaybackConfig({ ...cfg.value, clear_mobile: clearing.value })
+    const mobile = clearing.value ? '' : mobileUrl(cfg.value.mobile)
+    await api.savePlaybackConfig({ ...cfg.value, mobile, clear_mobile: clearing.value })
     cfg.value.mobile = ''
     await refresh(true)
     initForm()
-    toast('302 播放配置已保存')
+    if (mobile) {
+      const result = await api.cookieStorageTest('cineflow')
+      toast('播放设置已保存 · ' + result.message, result.ok ? 'success' : 'error')
+    } else toast('302 播放配置已保存')
   })
 }
 
@@ -379,7 +377,7 @@ onBeforeUnmount(() => {
               <strong class="text-lg font-bold text-cyan-300 tabular-nums">{{ state.stats.playlist }}</strong>
             </div>
             <div class="panel p-3.5">
-              <p class="hint">本机原画中转</p>
+              <p class="hint">本机中转总量</p>
               <strong class="text-lg font-bold tabular-nums" :class="state.stats.bytes ? 'text-amber-300' : 'text-white'">
                 {{ size(state.stats.bytes) }}
               </strong>
@@ -636,6 +634,9 @@ onBeforeUnmount(() => {
                 <span class="text-xs font-medium text-slate-200">客户端分流规则</span>
                 <button type="button" class="text-xs text-cyan-300 hover:underline" @click="resetRules">恢复全部默认</button>
               </div>
+              <p class="hint">仅原画中转对所有客户端生效。智能回落时，指定的客户端规则优先于文件名关键词。</p>
+              <p class="hint">Yamby 等播放器遇到杜比解码错误时，可选择「MKV 杜比标记兼容」。仅智能回落模式生效。检测到 H.264 与杜比视界标记冲突时，视频会经过 NAS，消耗上传带宽。</p>
+              <p v-if="cfg.mode !== 'auto' && Object.values(cfg.rules).includes('compat')" class="text-xs text-amber-300">当前模式下兼容规则未生效，请切换为智能回落。</p>
               <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 <label v-for="client in state.clients" :key="client">
                   {{ client }}
@@ -643,6 +644,7 @@ onBeforeUnmount(() => {
                     <option value="">跟随默认</option>
                     <option value="redirect">HLS 直接 302</option>
                     <option value="playlist">补全 HLS 列表</option>
+                    <option value="compat">MKV 杜比标记兼容</option>
                     <option value="proxy">强制原画中转</option>
                   </select>
                 </label>
@@ -704,6 +706,7 @@ onBeforeUnmount(() => {
                 ['redirect', '302 跳转'],
                 ['playlist', 'HLS 列表'],
                 ['proxy', '原画中转'],
+                ['compat', '兼容中转'],
                 ['error', '异常'],
                 ['all', '全部'],
               ]"
@@ -734,7 +737,7 @@ onBeforeUnmount(() => {
                   <td class="py-2.5 px-2">
                     <span
                       class="px-2 py-0.5 rounded-md text-[11px]"
-                      :class="e.kind === 'error' ? 'bg-rose-500/15 text-rose-300' : e.kind === 'proxy' ? 'bg-amber-500/15 text-amber-300' : e.kind === 'sync' ? 'bg-white/10 text-slate-300' : 'bg-emerald-500/15 text-emerald-300'"
+                      :class="e.kind === 'error' ? 'bg-rose-500/15 text-rose-300' : ['proxy', 'compat'].includes(e.kind) ? 'bg-amber-500/15 text-amber-300' : e.kind === 'sync' ? 'bg-white/10 text-slate-300' : 'bg-emerald-500/15 text-emerald-300'"
                     >
                       {{ names[e.kind] }}
                     </span>

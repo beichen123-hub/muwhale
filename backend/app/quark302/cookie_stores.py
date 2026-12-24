@@ -164,11 +164,3 @@ class CookieStores:
         if not row:
             raise Problem("Cookie 存储不存在")
         return Quark(self.lib.http, {**self.lib.config, "cookie": row[0].strip(), "mobile": row[1].strip()})
-
-    async def test(self, aid):
-        d = self.drive(aid)
-        res = await d.request("sort", pdir_fid="0", _page=1, _size=1, _fetch_total=1)
-        total = int((res.get("metadata") or {}).get("_total") or 0)
-        has_mobile = bool(d.account.get("mobile"))
-        msg = f"Cookie 有效（根目录约 {total} 项）" + ("，移动端参数已配置" if has_mobile else "，尚未填写移动端参数（仅支持原画中转）")
-        return {"ok": True, "has_mobile": has_mobile, "message": msg}

@@ -28,3 +28,8 @@ Thumbs.db
 # TV authorization component private local secrets
 .env.tv
 
+# Private deployment notes and standalone builds
+/HANDOFF.md
+/Quark302/
+/*.zip
+

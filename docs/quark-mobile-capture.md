@@ -45,7 +45,8 @@
 
 | 报错 | 原因与处理 |
 | --- | --- |
-| `HTTP 401` / `AUTH_ERROR:50052` | 夸克 Cookie 已过期或会话被踢下线，请重新登录 `pan.quark.cn` 复制新 Cookie 更新 |
+| 移动端 `HTTP 401` / `31001` | 若电脑端检测通过，请保留其 Cookie。在同一账号登录的 App 中打开最近文件，重新获取移动端 URL 并保存。参数齐全只说明格式正确，请用「检测」确认取链成功。没有样本时先同步一个视频目录。 |
+| 电脑端 `HTTP 401` / `AUTH_ERROR:50052` | 检查网页端登录状态，必要时重新登录 `pan.quark.cn` 更新 Cookie。 |
 | `plf_invalid` | 移动端 URL 缺失或不完整，请确认复制的是 `https://drive-m.quark.cn/1/clouddrive/...` 完整链接 |
 | 缺少 `kps / sign / vcode / ut` | 抓错了接口，请在抓包结果中选带齐这 4 个参数的 `drive-m.quark.cn` 请求 |
 

@@ -174,8 +174,12 @@ async function copy(key, text) {
           </thead>
           <tbody class="text-slate-300">
             <tr class="border-b border-white/5">
-              <td class="py-2.5 pr-3 font-mono text-rose-300">HTTP 401 / 50052</td>
-              <td class="py-2.5 px-3">夸克 Cookie 已过期或会话被踢下线，请重新登录 pan.quark.cn 复制新 Cookie 更新。</td>
+              <td class="py-2.5 pr-3 font-mono text-rose-300">移动端 401 / 31001</td>
+              <td class="py-2.5 px-3">若电脑端检测正常，保留原 Cookie。在同账号已登录的夸克 App 中打开最近文件，重新获取移动端 URL。保存后检查取链结果，无需重扫 STRM。</td>
+            </tr>
+            <tr class="border-b border-white/5">
+              <td class="py-2.5 pr-3 font-mono text-rose-300">电脑端 401 / 50052</td>
+              <td class="py-2.5 px-3">请检查电脑端账号登录状态，必要时重新登录 pan.quark.cn 更新 Cookie。</td>
             </tr>
             <tr class="border-b border-white/5">
               <td class="py-2.5 pr-3 font-mono text-amber-300">plf_invalid</td>

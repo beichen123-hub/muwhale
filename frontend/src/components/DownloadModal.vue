@@ -562,6 +562,9 @@ function formatSize(bytes) {
                 >
                   {{ tag }}
                 </span>
+                <span v-if="r.frame_hint" class="px-1.5 py-0.5 rounded text-[11px] bg-amber-400/10 text-amber-300" title="按资源名称识别，实际帧率以播放信息为准">
+                  {{ r.frame_hint }} · 高解码负载
+                </span>
                 <span v-if="r.password" class="text-[11px] text-amber-300">提取码: {{ r.password }}</span>
                 <span v-if="r.datetime" class="text-[11px] text-slate-500">{{ r.datetime }}</span>
                 <a
@@ -632,6 +635,7 @@ function formatSize(bytes) {
                     </span>
                   </div>
                   <div class="flex items-center gap-2 shrink-0 text-[11px] text-slate-500">
+                    <span v-if="f.frame_hint" class="text-amber-300">{{ f.frame_hint }}</span>
                     <span v-if="f.episode" class="text-emerald-400">E{{ String(f.episode).padStart(2, '0') }}</span>
                     <span>{{ formatSize(f.size) }}</span>
                   </div>

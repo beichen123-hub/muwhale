@@ -15,6 +15,7 @@ from yarl import URL
 from .library import CLIENTS, message
 from .drive import Problem, safe_cdn
 from .tv import TV_ACCOUNT
+from .mkv_compat import HEADERS, RANGE, inspect_stream
 
 HOP = {"connection", "transfer-encoding", "keep-alive", "te", "trailer", "upgrade",
        "proxy-authenticate", "proxy-authorization", "proxy-connection"}
@@ -27,6 +28,12 @@ PRIVATE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 def client_name(req):
     text = " ".join(req.headers.get(h, "") for h in (
         "X-Emby-Client", "X-Emby-Authorization", "Authorization", "User-Agent")).casefold()
+    # Web clients also identify themselves as Emby in authorization headers.
+    ua = req.headers.get("User-Agent", "").casefold()
+    if "emby web" in text or "emby theater web" in text:
+        for name in ("Chrome", "Firefox", "Safari"):
+            if name.casefold() + "/" in ua:
+                return name
     return next((c for c in CLIENTS if c.lower() in text), "其他")
 
 
@@ -35,13 +42,15 @@ def clean(headers, extra=()):
     return CIMultiDict((k, v) for k, v in headers.items() if k.lower() not in excluded)
 
 
-async def relay(req, remote, headers, lib=None, record=None):
+async def relay(req, remote, headers, lib=None, record=None, *, patch=None, start=0):
     result = web.StreamResponse(status=remote.status, headers=headers)
     await result.prepare(req)
     total = 0
     try:
         if req.method != "HEAD":
             async for chunk in remote.content.iter_chunked(128 * 1024):
+                if patch is not None:
+                    chunk = patch.apply(chunk, start + total)
                 await result.write(chunk)
                 total += len(chunk)
                 if record:
@@ -85,6 +94,45 @@ async def original(req, lib, row, reason):
         return await relay(req, resp, out, lib, lib.events[0])
 
 
+async def compatible_stream(req, lib, url, name, client):
+    patch = await inspect_stream(lib, url)
+    if not patch:
+        return None
+    headers = dict(HEADERS)
+    requested = req.headers.get("Range")
+    if requested:
+        if not re.fullmatch(r"bytes=(?:\d+-\d*|-\d+)", requested):
+            return None
+        headers["Range"] = requested
+    # Use only the signed CDN URL. Do not pass Emby headers or drive cookies.
+    try:
+        async with lib.http.request(req.method, URL(url, encoded=True), headers=headers,
+                                    allow_redirects=False, auto_decompress=False, timeout=TIMEOUT) as resp:
+            if resp.status == 416:
+                return web.Response(status=416, headers={**PRIVATE, "Content-Range": f"bytes */{patch.length}"})
+            if (resp.status not in (200, 206) or (patch.etag and resp.headers.get("ETag") != patch.etag)
+                    or resp.headers.get("Content-Encoding", "identity") != "identity"):
+                return None
+            start = 0
+            if resp.status == 206:
+                parts = RANGE.fullmatch(resp.headers.get("Content-Range", ""))
+                if not parts or int(parts[3]) != patch.length:
+                    return None
+                start, end = int(parts[1]), int(parts[2])
+                if not 0 <= start <= end < patch.length or resp.content_length != end - start + 1:
+                    return None
+            elif resp.content_length != patch.length:
+                return None
+            out = CIMultiDict(PRIVATE)
+            for key in ("Content-Length", "Content-Type", "Content-Range", "Accept-Ranges"):
+                if key in resp.headers:
+                    out[key] = resp.headers[key]
+            lib.event("compat", name, "H.264 · 已屏蔽冲突的杜比视界标记", client)
+            return await relay(req, resp, out, lib, lib.events[0], patch=patch, start=start)
+    except (aiohttp.ClientError, TimeoutError, OSError, ValueError):
+        return None
+
+
 async def playback(req, lib, row):
     aid, fid, path = row
     api = lib.clients[aid]
@@ -99,12 +147,18 @@ async def playback(req, lib, row):
             link = await lib.resolve(aid, fid)
             lib.event("redirect", name, "TV HLS 转码直连" if link.hls else "TV 文件直连", client)
             return web.Response(status=302, headers={**PRIVATE, "Location": safe_cdn(link.url)})
-        if forced or acc["mode"] == "proxy" or rule == "proxy":
+        if rule == "compat" and acc["mode"] != "auto":
+            rule = None
+        if acc["mode"] == "proxy" or rule == "proxy" or (forced and rule not in ("redirect", "playlist", "compat")):
             reason = "客户端策略" if rule == "proxy" else ("关键词匹配" if forced else "指定原画中转")
             return await original(req, lib, row, reason)
         try:
             link = await lib.resolve(aid, fid)
-            if link.hls and (rule == "playlist" or (not rule and acc["rewrite"])):
+            if rule == "compat" and not link.hls:
+                result = await compatible_stream(req, lib, link.url, name, client)
+                if result is not None:
+                    return result
+            if link.hls and (rule == "playlist" or (rule in (None, "compat") and acc["rewrite"])):
                 data = (await api.playlist(link)).encode()
                 lib.event("playlist", name, "分片地址已补全 · " + link.quality, client, len(data))
                 return web.Response(body=data, content_type="application/vnd.apple.mpegurl", headers=PRIVATE)

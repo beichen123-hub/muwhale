@@ -93,10 +93,10 @@ class Library:
         self.storage_tasks = StorageTasks(self)
         self.storage_tasks.load_bridges()
         self.emby_sync = EmbySync(self)
-        self.links, self.sources = {}, {}
+        self.links, self.sources, self.mkv_checks = {}, {}, {}
         self.locks = [asyncio.Lock() for _ in range(64)]
         self.events = deque(maxlen=150)
-        self.stats = {"redirect": 0, "playlist": 0, "proxy": 0, "bytes": 0, "error": 0}
+        self.stats = {"redirect": 0, "playlist": 0, "proxy": 0, "compat": 0, "bytes": 0, "error": 0}
         self.job = dict(busy=False, status="尚未同步", scanned=0, written=0)
         self.config = DEFAULTS.copy()
         if self.path.exists():
@@ -107,6 +107,7 @@ class Library:
         self.configured_cookie = cookie.strip()
         self.links.clear()
         self.sources.clear()
+        self.mkv_checks.clear()
         self.clients = {}
         if cookie.strip() and self.config["enabled"]:
             self.clients[ACCOUNT] = Quark(self.http, {**self.config, "cookie": cookie.strip()})
@@ -159,7 +160,7 @@ class Library:
         if cfg["mode"] not in ("direct", "proxy", "auto") or cfg["quality"] not in LEVELS:
             raise Problem("播放策略或画质无效")
         cfg["rules"] = {k: v for k, v in cfg["rules"].items()
-                        if k in CLIENTS and v in ("redirect", "playlist", "proxy")}
+                        if k in CLIENTS and v in ("redirect", "playlist", "proxy", "compat")}
         if cfg["mobile"]:
             mobile_params(cfg["mobile"])
         if cfg["enabled"]:

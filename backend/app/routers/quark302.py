@@ -273,19 +273,31 @@ async def cookie_storage_delete(aid: str):
 @router.post("/cookie-storages/{aid}/test")
 async def cookie_storage_test(aid: str):
     try:
-        if aid == ACCOUNT:
-            d = runtime.lib.storage_tasks.cookie_drive(ACCOUNT)
-            res = await d.request("sort", pdir_fid="0", _page=1, _size=1, _fetch_total=1)
-            total = int((res.get("metadata") or {}).get("_total") or 0)
-            has_mobile = bool(runtime.lib.config.get("mobile"))
-            return {
-                "ok": True,
-                "has_mobile": has_mobile,
-                "message": f"Cookie 有效（根目录约 {total} 项）" + ("，移动端参数已配置" if has_mobile else "，尚未填写移动端参数（仅支持原画中转）"),
-            }
-        return await runtime.lib.cookie_stores.test(aid)
+        lib = runtime.lib
+        drive = lib.storage_tasks.cookie_drive(aid)
+        sample = lib.db.execute("SELECT fid FROM files WHERE aid=? ORDER BY rowid DESC LIMIT 1", (aid,)).fetchone()
     except Exception as e:
         raise HTTPException(400, message(e)) from None
+    has_mobile = bool(drive.account.get("mobile"))
+    try:
+        await drive.request("sort", pdir_fid="0", _page=1, _size=1, _fetch_total=1)
+        pc = "有效"
+    except Exception as exc:
+        pc = message(exc)
+    mobile_ok = None
+    mobile = "未配置" if not has_mobile else "暂无视频样本，请先同步一个视频目录"
+    if has_mobile and sample:
+        try:
+            # Probe this account directly, without any cached link or proxy fallback.
+            link = await drive.play(sample[0])
+            mobile_ok = True
+            mobile = f"取链成功（{link.quality}）"
+        except Exception as exc:
+            mobile_ok = False
+            mobile = message(exc)
+    return {"ok": pc == "有效" and mobile_ok is not False, "has_mobile": has_mobile,
+            "pc_ok": pc == "有效", "mobile_ok": mobile_ok,
+            "message": f"电脑端 Cookie · {pc} ｜ 移动端 · {mobile}"}
 
 
 @router.post("/storages")
@@ -425,6 +437,7 @@ async def emby_scan_refresh():
 async def clear():
     runtime.lib.links.clear()
     runtime.lib.sources.clear()
+    runtime.lib.mkv_checks.clear()
     return {"ok": True, "message": "已清空直链缓存"}
 
 

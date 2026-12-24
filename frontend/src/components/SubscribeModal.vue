@@ -398,6 +398,7 @@ async function submit() {
               placeholder="4K,2160P,1080P"
               class="w-full rounded-lg bg-canvas border border-white/10 px-3 py-2 text-sm text-white"
             />
+            <p class="mt-1 text-[11px] text-slate-400">自动搜索默认降低高帧率和插帧资源的优先级。填写 60FPS 或 120FPS 可取消降权。已绑定的链接优先。</p>
           </div>
         </div>
 

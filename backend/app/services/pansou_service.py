@@ -1,10 +1,65 @@
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 import httpx
 from app.models import PanSouSettings
+from app.services.quark_service import VIDEO_EXTS
 
 QUARK_SHARE_RE = re.compile(r"https?://pan\.quark\.cn/s/([a-zA-Z0-9]+)")
 YEAR_RE = re.compile(r"(?<!\d)(19[5-9]\d|20[0-3]\d)(?!\d)")
+
+
+FPS_RE = re.compile(
+    r"(?<!\d)(120|119\.88|100|90|60|59\.94|50|144|240)\s*[-_]?\s*(?:fps|帧|hz)(?![a-z0-9])"
+    r"|(?:2160|1080|720)p(120|100|60|50)(?!\d)", re.I
+)
+INTERPOLATED = re.compile(r"(?<!非)(?<!无)(?<!未)(?<!不)(?:插帧|补帧|插幀|補幀)|interpolated", re.I)
+
+
+def frame_hint(text):
+    """Only advertised frame rates, never a measured stream property."""
+    text = unicodedata.normalize("NFKC", text or "")
+    rate = max((float(a or b) for a, b in FPS_RE.findall(text)), default=0)
+    interpolated = bool(INTERPOLATED.search(text))
+    tags = [f"{rate:g} FPS"] if rate else []
+    if interpolated:
+        tags.append("插帧")
+    if not tags and re.search(r"高帧率|高幀率|\bHFR\b", text, re.I):
+        tags.append("高帧率")
+    return " · ".join(tags), 36 if interpolated or rate >= 90 else 12 if tags else 0
+
+
+def frame_penalty(text, preference):
+    # Respect explicit requests for high frame rates.
+    return 0 if frame_hint(preference)[0] else frame_hint(text)[1]
+
+
+async def ranked_shares(items, load, preference, errors):
+    """Re-rank by actual filenames, only looking further when a score can improve."""
+    pending = []
+    for item in items:
+        score = item.get("score", 0)
+        while pending and pending[0][0] >= score:
+            _, chosen, data = pending.pop(0)
+            yield chosen, data
+        try:
+            data = await load(item)
+        except Exception as exc:
+            errors.append(str(exc))
+            continue
+        files = data[3]
+        if not files:
+            continue
+        names = [f.get("file_name", "") for f in files
+                 if f.get("dir") or f.get("file_name", "").lower().endswith(tuple(VIDEO_EXTS))]
+        if not names:
+            continue
+        advertised = frame_penalty(item.get("title", ""), preference)
+        found = max(frame_penalty(name, preference) for name in names)
+        pending.append((score - max(0, found - advertised), item, data))
+        pending.sort(key=lambda entry: entry[0], reverse=True)
+    for _, item, data in pending:
+        yield item, data
 
 
 def extract_year(text: str) -> str:
@@ -18,7 +73,7 @@ def extract_quality_tags(text: str) -> List[str]:
     checks = [
         ("4K", ["4K", "2160P", "UHD"]),
         ("HDR", ["HDR", "DV", "杜比视界"]),
-        ("高码", ["REMUX", "原盘", "HQ", "高码", "60FPS", "120FPS"]),
+        ("高码", ["REMUX", "原盘", "HQ", "高码"]),
         ("1080P", ["1080P", "FHD", "蓝光"]),
         ("全集", ["全集", "全", "完结", "更至"]),
     ]
@@ -54,7 +109,7 @@ def score_quark_item(item: Dict[str, Any], keyword: str, quality_prefer: str = "
 
     if item.get("datetime"):
         score += 5
-    return score
+    return score - frame_penalty(title, keyword + " " + quality_prefer)
 
 
 async def search_quark_resources(
@@ -126,6 +181,7 @@ async def search_quark_resources(
             "datetime": item.get("datetime") or "",
             "source": item.get("source") or item.get("channel") or "PanSou",
             "tags": extract_quality_tags(title),
+            "frame_hint": frame_hint(title)[0],
         }
         entry["score"] = score_quark_item(item, keyword, quality_prefer)
         normalized.append(entry)
