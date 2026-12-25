@@ -83,3 +83,43 @@ class PlaybackRules(unittest.IsolatedAsyncioTestCase):
             with patch("app.quark302.proxy.original", return_value=SimpleNamespace(status=206)):
                 response = await playback(req, lib, ("a", "fid", "film.REMUX.mkv.strm"))
                 self.assertEqual(response.status, expected)
+
+    async def test_hls_rewrite_defaults_to_whitelist(self):
+        account = dict(force="", mode="auto", rewrite=True)
+        api = SimpleNamespace(account=account, playlist=AsyncMock(return_value="#EXTM3U\nhttps://drive.quark.cn/seg.ts\n"))
+        lib = SimpleNamespace(clients={"a": api}, config={"rules": {}}, tv_bridges={},
+                              resolve=AsyncMock(return_value=Link("https://drive.quark.cn/media.m3u8", "4k", True)),
+                              event=Mock(), links={})
+
+        # Unknown ("其他") and Chrome default to 302 redirect so strict players see .m3u8.
+        for ua, expected in [("UnknownBox/1.0", 302), ("Infuse/8.0", 302), ("Chrome/131.0", 302),
+                             ("Hills/1.0", 200), ("Yamby/2.0.5", 200)]:
+            api.playlist.reset_mock()
+            req = SimpleNamespace(headers={"User-Agent": ua})
+            resp = await playback(req, lib, ("a", "fid", "ep01.mp4.strm"))
+            self.assertEqual(resp.status, expected, ua)
+            self.assertEqual(api.playlist.await_count, 1 if expected == 200 else 0, ua)
+
+        # Explicit empty string ("跟随默认") behaves the same as unset.
+        lib.config["rules"]["Hills"] = ""
+        api.playlist.reset_mock()
+        resp = await playback(SimpleNamespace(headers={"User-Agent": "Hills/1.0"}), lib, ("a", "fid", "ep01.mp4.strm"))
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(api.playlist.await_count, 1)
+
+        # Explicit per-client overrides always win.
+        lib.config["rules"]["其他"] = "playlist"
+        api.playlist.reset_mock()
+        resp = await playback(SimpleNamespace(headers={"User-Agent": "UnknownBox/1.0"}), lib, ("a", "fid", "ep01.mp4.strm"))
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(api.playlist.await_count, 1)
+
+        lib.config["rules"]["Hills"] = "redirect"
+        api.playlist.reset_mock()
+        resp = await playback(SimpleNamespace(headers={"User-Agent": "Hills/1.0"}), lib, ("a", "fid", "ep01.mp4.strm"))
+        self.assertEqual(resp.status, 302)
+        self.assertEqual(api.playlist.await_count, 0)
+
+        # New players are recognized instead of falling into "其他".
+        for ua, name in [("Filmly/1.0", "Filmly"), ("Kodi/21.0", "Kodi"), ("AfuseKt/2.0", "AfuseKt")]:
+            self.assertEqual(client_name(SimpleNamespace(headers={"User-Agent": ua})), name)

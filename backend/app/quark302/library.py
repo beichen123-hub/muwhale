@@ -19,8 +19,9 @@ from .emby_sync import EmbySync
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,100}")
 MEDIA = {".mp4", ".mkv", ".mov", ".avi", ".flv", ".ts", ".m2ts", ".webm", ".m4v", ".wmv", ".rmvb", ".mpg"}
-CLIENTS = ("Hills", "Yamby", "Infuse", "VidHub", "SenPlayer", "Emby", "Jellyfin",
-           "mpv", "VLC", "FFmpeg", "Lavf", "Chrome", "Firefox", "Safari", "其他")
+CLIENTS = ("Hills", "Yamby", "Infuse", "VidHub", "SenPlayer", "Filmly", "Kodi", "AfuseKt",
+           "Emby", "Jellyfin", "mpv", "VLC", "FFmpeg", "Lavf", "Chrome", "Firefox", "Safari", "其他")
+HLS_REWRITE_CLIENTS = frozenset({"Hills", "Yamby"})
 ACCOUNT = "cineflow"
 DEFAULTS = dict(enabled=False, base="", emby="", fntv="", mount="/strm", mode="auto",
                 quality="dolby_vision", mobile="", force="", rewrite=True, rules={}, tv_enabled=False, transfer_tv_aid="", transfer_cookie_binding="", emby_refresh=False, emby_key="", primary_name="主存储账号（设置页）")

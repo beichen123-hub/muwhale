@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
             <div class="grid sm:grid-cols-2 gap-4 items-start">
               <label class="check rounded-xl bg-canvas/60 border border-white/10 p-3 cursor-pointer">
                 <input v-model="cfg.rewrite" @change="dirty = true" type="checkbox" />
-                <span>补全 HLS 播放列表中的分片地址</span>
+                <span>自动为 Hills / Yamby 补全 HLS 分片地址（其他客户端默认 302）</span>
               </label>
               <label>
                 <span>强制中转关键词（逗号分隔）</span>

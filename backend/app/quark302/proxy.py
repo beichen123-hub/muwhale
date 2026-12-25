@@ -12,7 +12,7 @@ from aiohttp import web, WSMsgType
 from multidict import CIMultiDict
 from yarl import URL
 
-from .library import CLIENTS, message
+from .library import CLIENTS, HLS_REWRITE_CLIENTS, message
 from .drive import Problem, safe_cdn
 from .tv import TV_ACCOUNT
 from .mkv_compat import HEADERS, RANGE, inspect_stream
@@ -138,7 +138,7 @@ async def playback(req, lib, row):
     api = lib.clients[aid]
     acc = api.account
     client = client_name(req)
-    rule = lib.config.get("rules", {}).get(client)
+    rule = lib.config.get("rules", {}).get(client) or None
     name = Path(path).stem
     forced = any(word.strip().casefold() in name.casefold() for word in re.split("[,，]", acc["force"])
                  if word.strip())
@@ -158,7 +158,7 @@ async def playback(req, lib, row):
                 result = await compatible_stream(req, lib, link.url, name, client)
                 if result is not None:
                     return result
-            if link.hls and (rule == "playlist" or (rule in (None, "compat") and acc["rewrite"])):
+            if link.hls and (rule == "playlist" or (rule in (None, "compat") and acc["rewrite"] and client in HLS_REWRITE_CLIENTS)):
                 data = (await api.playlist(link)).encode()
                 lib.event("playlist", name, "分片地址已补全 · " + link.quality, client, len(data))
                 return web.Response(body=data, content_type="application/vnd.apple.mpegurl", headers=PRIVATE)
